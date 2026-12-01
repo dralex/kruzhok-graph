@@ -1,6 +1,6 @@
 0) Для запуска понадобятся python3 и дополнительные пакеты:
    - csv
-   - igraph
+   - igraph 0.9.6 или новее (проверено: 0.9.6 с python 3.8, 1.0 с python 3.14)
    - pycairo или cairocffi (картинки графа и легенды)
 
 1) Загрузить команды из Таланта в XLS по запросу https://tools.nti-contest.ru/metabase/question/910-komandy-v-talante

@@ -1307,7 +1307,11 @@ def build_graph(teams, teaminfo, emails, regions, event_topics, autoteams):
 
         if CALCULATE_CLUSTERS:
             debug('calculating clusters...')
-            c = g.connected_components(mode='weak')
+            # connected_components() replaced clusters() in igraph 0.10
+            if hasattr(g, 'connected_components'):
+                c = g.connected_components(mode='weak')
+            else:
+                c = g.clusters(mode='weak')
             debug('clusters:', len(c))
             giant = c.giant()
             debug('the giant cluster: v {} e {}'.format(giant.vcount(), giant.ecount()))
