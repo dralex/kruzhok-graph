@@ -30,6 +30,7 @@ EDGES_COLOR = '#00000088'
 USE_TOPICS = False
 SAVE_CSV = False
 PRINT_SUMMARY = True
+SUMMARY_LANG = 'ru' # 'ru' 'en'
 COLOR_SCHEME = 'events' # 'events' 'sex' 'reg'
 SAVE_SVG = True
 SAVE_PNG = True
@@ -1731,10 +1732,120 @@ def build_graph(teams, teaminfo, emails, regions, event_topics, autoteams):
 # the statistics collected by read_teams() and build_graph()
 summary = {}
 
-def summary_dist(lines, title, dist):
+# summary lines by language, SUMMARY_LANG for print_summary()
+SUMMARY_TEXTS = {
+    'ru': {
+        'none': 'нет',
+        'students': 'Всего участников команд: {}',
+        'sex': 'Юноши: {} ({:.1f}%) Девушки: {} ({:.1f}%)',
+        'no_sex': 'Пол не определен: {}',
+        'teams': 'Всего команд (2+ участников): {}',
+        'events': 'Всего мероприятий: {}',
+        'groups': 'Распределение команд по группам мероприятий:',
+        'groups_onti': 'НТО: {}',
+        'groups_pb': 'Практики будущего: {}',
+        'groups_rest': 'Другие мероприятия: {}',
+        'sizes': 'Распределения команд по числу участников [человек: команд]:',
+        'sizes_onti': 'Распределение команд НТО по числу участников [человек: команд]:',
+        'sizes_pb': 'Распределение команд Практик будущего по числу участников [человек: команд]:',
+        'sizes_rest': 'Распределение команд других мероприятий по числу участников [человек: команд]:',
+        'matches': 'Команд в графе (сочетаний 2+, которые имеют пересечения по командам): {}',
+        'graph': 'Граф:',
+        'vertices': 'Вершины (команды): {}',
+        'edges': 'Ребра (переходы между командами): {}',
+        'no_graph': 'не строился (BUILD_GRAPH = False)',
+        'clusters': 'Кластеры: {}',
+        'giant': 'Центральный кластер:',
+        'giant_vertices': 'вершины: {}',
+        'giant_edges': 'переходы: {}',
+        'giant_students': 'Участников в центральном кластере: {}',
+        'no_clusters': 'Кластеры: не считались (CALCULATE_CLUSTERS = False)',
+        'paths': 'Сочетаний 2+ человека, которые:',
+        'mixed_paths': '- участвовали в ОНТИ/НТО и чем-то еще: {}',
+        'onti_only': '- участвовали только в ОНТИ/НТО (переход между профилями, отбор-финал): {}',
+        'events_34': '- участвовали вместе в 3-4 мероприятиях: {}',
+        'events_5plus': '- участвовали вместе в 5 и более мероприятиях: {}',
+        'pb_only': '- участвовали только в Практиках будущего: {}',
+        'onti_plus_pb': '- участвовали в ОНТИ/НТО и Практиках будущего, начав с ОНТИ/НТО: {}',
+        'pb_plus_onti': '- участвовали в ОНТИ/НТО и Практиках будущего, начав не с ОНТИ/НТО: {}',
+        'double_onti': '- дошли вместе до финалов ОНТИ/НТО в двух и более сезонах: {}',
+        'formal_final': '- дошли до финала ОНТИ/НТО в автоматически сформированной команде: {}',
+        'matches_sizes': 'Сочетаний по числу человек [человек: команд]:',
+        'matches_events': 'Сочетаний по числу мероприятий [мероприятий: команд]:',
+        'matches_3plus': 'Сочетаний из 2+ человек, прошедших вместе 3 и более мероприятий [человек: команд]:',
+        'matches_onti': 'только в ОНТИ/НТО [человек: команд]:',
+        'matches_pb': 'только в Практиках будущего [человек: команд]:',
+        'matches_onti_plus_pb': 'в ОНТИ/НТО и Практиках будущего, начав с ОНТИ/НТО [человек: команд]:',
+        'matches_pb_plus_onti': 'в ОНТИ/НТО и Практиках будущего, начав не с ОНТИ/НТО [человек: команд]:',
+        'matches_3_in_4': 'Сочетаний из 3+ человек, прошедших вместе 4 и более мероприятий [человек: команд]:',
+        'matches_3_in_4_regs': 'из них с участниками из 2+ регионов [человек: команд]:',
+        'regions': ('Команды из одного региона', 'Команды из разных регионов',
+                    'Команды с неполными данными о регионах', 'Команды без данных о регионах'),
+        'with_regions': 'Участников с известным регионом: {}',
+        'github': 'Команды в GitHub:',
+        'github_once': 'GitHub у одного из участников: {}',
+        'github_all': 'GitHub у всех участников: {}',
+        'github_students': 'Участников с аккаунтом GitHub: {}'
+    },
+    'en': {
+        'none': 'none',
+        'students': 'Team participants: {}',
+        'sex': 'Male: {} ({:.1f}%) Female: {} ({:.1f}%)',
+        'no_sex': 'Sex unknown: {}',
+        'teams': 'Teams (2+ participants): {}',
+        'events': 'Events: {}',
+        'groups': 'Teams by event group:',
+        'groups_onti': 'NTO: {}',
+        'groups_pb': 'Future Practices: {}',
+        'groups_rest': 'Other events: {}',
+        'sizes': 'Teams by size [participants: teams]:',
+        'sizes_onti': 'NTO teams by size [participants: teams]:',
+        'sizes_pb': 'Future Practices teams by size [participants: teams]:',
+        'sizes_rest': 'Other event teams by size [participants: teams]:',
+        'matches': 'Groups in the graph (2+ people shared by several teams): {}',
+        'graph': 'Graph:',
+        'vertices': 'Vertices (teams): {}',
+        'edges': 'Edges (transitions between teams): {}',
+        'no_graph': 'not built (BUILD_GRAPH = False)',
+        'clusters': 'Clusters: {}',
+        'giant': 'Giant cluster:',
+        'giant_vertices': 'vertices: {}',
+        'giant_edges': 'transitions: {}',
+        'giant_students': 'Participants in the giant cluster: {}',
+        'no_clusters': 'Clusters: not calculated (CALCULATE_CLUSTERS = False)',
+        'paths': 'Groups of 2+ people who:',
+        'mixed_paths': '- took part in NTO and something else: {}',
+        'onti_only': '- took part only in NTO (between profiles, selection to final): {}',
+        'events_34': '- took part together in 3-4 events: {}',
+        'events_5plus': '- took part together in 5 or more events: {}',
+        'pb_only': '- took part only in Future Practices: {}',
+        'onti_plus_pb': '- took part in NTO and Future Practices, starting with NTO: {}',
+        'pb_plus_onti': '- took part in NTO and Future Practices, not starting with NTO: {}',
+        'double_onti': '- reached NTO finals together in two or more seasons: {}',
+        'formal_final': '- reached an NTO final in an automatically formed team: {}',
+        'matches_sizes': 'Groups by people [people: groups]:',
+        'matches_events': 'Groups by events [events: groups]:',
+        'matches_3plus': 'Groups of 2+ people with 3 or more events together [people: groups]:',
+        'matches_onti': 'only in NTO [people: groups]:',
+        'matches_pb': 'only in Future Practices [people: groups]:',
+        'matches_onti_plus_pb': 'in NTO and Future Practices, starting with NTO [people: groups]:',
+        'matches_pb_plus_onti': 'in NTO and Future Practices, not starting with NTO [people: groups]:',
+        'matches_3_in_4': 'Groups of 3+ people with 4 or more events together [people: groups]:',
+        'matches_3_in_4_regs': 'of them with participants from 2+ regions [people: groups]:',
+        'regions': ('Teams from one region', 'Teams from different regions',
+                    'Teams with partial region data', 'Teams without region data'),
+        'with_regions': 'Participants with a known region: {}',
+        'github': 'Teams on GitHub:',
+        'github_once': 'GitHub of at least one participant: {}',
+        'github_all': 'GitHub of all participants: {}',
+        'github_students': 'Participants with a GitHub account: {}'
+    }
+}
+
+def summary_dist(lines, title, dist, text):
     lines.append(title)
     if len(dist) == 0:
-        lines.append('нет')
+        lines.append(text['none'])
     for num in sorted(dist.keys(), reverse=True):
         lines.append('{}: {}'.format(num, dist[num]))
     lines.append('')
@@ -1742,92 +1853,70 @@ def summary_dist(lines, title, dist):
 def summary_percent(num, total):
     return int(100.0 * float(num) / float(total)) if total > 0 else 0
 
-def summary_lines():
+def summary_lines(lang=None):
     s = summary
+    t = SUMMARY_TEXTS[lang or SUMMARY_LANG]
     teams = s['teams']
     lines = []
-    lines.append('Всего участников команд: {}'.format(s['students']))
+    lines.append(t['students'].format(s['students']))
     if s['have_sex'] > 0:
         female = 100.0 * s['female'] / s['have_sex']
-        lines.append('Юноши: {} ({:.1f}%) Девушки: {} ({:.1f}%)'.format(
-            s['have_sex'] - s['female'], 100.0 - female, s['female'], female))
-    lines.append('Пол не определен: {}'.format(s['students'] - s['have_sex']))
-    lines.append('Всего команд (2+ участников): {}'.format(teams))
-    lines.append('Всего мероприятий: {}'.format(s['events']))
+        lines.append(t['sex'].format(s['have_sex'] - s['female'], 100.0 - female, s['female'], female))
+    lines.append(t['no_sex'].format(s['students'] - s['have_sex']))
+    lines.append(t['teams'].format(teams))
+    lines.append(t['events'].format(s['events']))
     lines.append('')
 
-    lines.append('Распределение команд по группам мероприятий:')
-    lines.append('НТО: {}'.format(s['types'][0]))
-    lines.append('Практики будущего: {}'.format(s['types'][1]))
-    lines.append('Другие мероприятия: {}'.format(s['types'][2]))
+    lines.append(t['groups'])
+    lines.append(t['groups_onti'].format(s['types'][0]))
+    lines.append(t['groups_pb'].format(s['types'][1]))
+    lines.append(t['groups_rest'].format(s['types'][2]))
     lines.append('')
 
     sizes, sizes_onti, sizes_pb, sizes_rest = s['sizes']
-    summary_dist(lines, 'Распределения команд по числу участников [человек: команд]:', sizes)
-    summary_dist(lines, 'Распределение команд НТО по числу участников [человек: команд]:', sizes_onti)
-    summary_dist(lines, 'Распределение команд Практик будущего по числу участников [человек: команд]:',
-                 sizes_pb)
-    summary_dist(lines, 'Распределение команд других мероприятий по числу участников [человек: команд]:',
-                 sizes_rest)
+    summary_dist(lines, t['sizes'], sizes, t)
+    summary_dist(lines, t['sizes_onti'], sizes_onti, t)
+    summary_dist(lines, t['sizes_pb'], sizes_pb, t)
+    summary_dist(lines, t['sizes_rest'], sizes_rest, t)
 
-    lines.append('Команд в графе (сочетаний 2+, которые имеют пересечения по командам): {}'.format(s['matches']))
-    lines.append('Граф:')
+    lines.append(t['matches'].format(s['matches']))
+    lines.append(t['graph'])
     if 'graph' in s:
-        lines.append('Вершины (команды): {}'.format(s['graph'][0]))
-        lines.append('Ребра (переходы между командами): {}'.format(s['graph'][1]))
+        lines.append(t['vertices'].format(s['graph'][0]))
+        lines.append(t['edges'].format(s['graph'][1]))
     else:
-        lines.append('не строился (BUILD_GRAPH = False)')
+        lines.append(t['no_graph'])
     if 'clusters' in s:
-        lines.append('Кластеры: {}'.format(s['clusters'][0]))
-        lines.append('Центральный кластер:')
-        lines.append('вершины: {}'.format(s['clusters'][1]))
-        lines.append('переходы: {}'.format(s['clusters'][2]))
-        lines.append('Участников в центральном кластере: {}'.format(s['clusters'][3]))
+        lines.append(t['clusters'].format(s['clusters'][0]))
+        lines.append(t['giant'])
+        lines.append(t['giant_vertices'].format(s['clusters'][1]))
+        lines.append(t['giant_edges'].format(s['clusters'][2]))
+        lines.append(t['giant_students'].format(s['clusters'][3]))
     elif 'graph' in s:
-        lines.append('Кластеры: не считались (CALCULATE_CLUSTERS = False)')
+        lines.append(t['no_clusters'])
     lines.append('')
 
-    lines.append('Сочетаний 2+ человека, которые:')
-    lines.append('- участвовали в ОНТИ/НТО и чем-то еще: {}'.format(s['mixed_paths']))
-    lines.append('- участвовали только в ОНТИ/НТО (переход между профилями, отбор-финал): {}'.format(s['onti_only']))
-    lines.append('- участвовали вместе в 3-4 мероприятиях: {}'.format(s['events_34']))
-    lines.append('- участвовали вместе в 5 и более мероприятиях: {}'.format(s['events_5plus']))
-    lines.append('- участвовали только в Практиках будущего: {}'.format(s['pb_only']))
-    lines.append('- участвовали в ОНТИ/НТО и Практиках будущего, начав с ОНТИ/НТО: {}'.format(s['onti_plus_pb']))
-    lines.append('- участвовали в ОНТИ/НТО и Практиках будущего, начав не с ОНТИ/НТО: {}'.format(s['pb_plus_onti']))
-    lines.append('- дошли вместе до финалов ОНТИ/НТО в двух и более сезонах: {}'.format(s['double_onti']))
-    lines.append('- дошли до финала ОНТИ/НТО в автоматически сформированной команде: {}'.format(s['formal_final']))
+    lines.append(t['paths'])
+    for key in ('mixed_paths', 'onti_only', 'events_34', 'events_5plus', 'pb_only',
+                'onti_plus_pb', 'pb_plus_onti', 'double_onti', 'formal_final'):
+        lines.append(t[key].format(s[key]))
     lines.append('')
 
-    summary_dist(lines, 'Сочетаний по числу человек [человек: команд]:', s['matches_sizes'])
-    summary_dist(lines, 'Сочетаний по числу мероприятий [мероприятий: команд]:', s['matches_events'])
+    for key in ('matches_sizes', 'matches_events', 'matches_3plus', 'matches_onti', 'matches_pb',
+                'matches_onti_plus_pb', 'matches_pb_plus_onti', 'matches_3_in_4',
+                'matches_3_in_4_regs'):
+        summary_dist(lines, t[key], s[key], t)
 
-    summary_dist(lines, 'Сочетаний из 2+ человек, прошедших вместе 3 и более мероприятий [человек: команд]:',
-                 s['matches_3plus'])
-    summary_dist(lines, 'только в ОНТИ/НТО [человек: команд]:', s['matches_onti'])
-    summary_dist(lines, 'только в Практиках будущего [человек: команд]:', s['matches_pb'])
-    summary_dist(lines, 'в ОНТИ/НТО и Практиках будущего, начав с ОНТИ/НТО [человек: команд]:',
-                 s['matches_onti_plus_pb'])
-    summary_dist(lines, 'в ОНТИ/НТО и Практиках будущего, начав не с ОНТИ/НТО [человек: команд]:',
-                 s['matches_pb_plus_onti'])
-
-    summary_dist(lines, 'Сочетаний из 3+ человек, прошедших вместе 4 и более мероприятий [человек: команд]:',
-                 s['matches_3_in_4'])
-    summary_dist(lines, 'из них с участниками из 2+ регионов [человек: команд]:',
-                 s['matches_3_in_4_regs'])
-
-    for title, num in zip(('Команды из одного региона', 'Команды из разных регионов',
-                           'Команды с неполными данными о регионах', 'Команды без данных о регионах'),
-                          s['regions']):
+    for title, num in zip(t['regions'], s['regions']):
         lines.append('{}: {} ({}%)'.format(title, num, summary_percent(num, teams)))
-    lines.append('Участников с известным регионом: {}'.format(s['with_regions']))
+    lines.append(t['with_regions'].format(s['with_regions']))
     lines.append('')
 
     if 'github' in s:
-        lines.append('Команды в GitHub:')
-        lines.append('GitHub у одного из участников: {}'.format(s['github'][1]))
-        lines.append('GitHub у всех участников: {}'.format(s['github'][2]))
-        lines.append('Участников с аккаунтом GitHub: {}'.format(s['github'][0]))
+        lines.append(t['github'])
+        lines.append(t['github_once'].format(s['github'][1]))
+        lines.append(t['github_all'].format(s['github'][2]))
+        lines.append(t['github_students'].format(s['github'][0]))
 
     while lines and lines[-1] == '':
         lines.pop()
