@@ -1179,14 +1179,18 @@ def build_graph(teams, teaminfo, emails, regions, event_topics, autoteams):
     matched_emails = {}
     g = None
     teamindexes = {}
-    edges_to_print = {}
-
-    if BUILD_GRAPH:
-        g = igraph.Graph(directed=True)
+    # the graph is created at once from these lists
+    vertex_attrs = {'color': [], 'size': [], 'team': []}
+    if PLOT_LABELS:
+        vertex_attrs['label'] = []
+        vertex_attrs['label_color'] = []
+    graph_edges = []
+    edge_weights = []
 
     debug('calculating graph...')
-    # rich O(N^2) algorithm
-    for t1,t1emails in teams.items():
+    # rich O(N^2) algorithm, each pair of teams once
+    team_list = list(teams.items())
+    for i1, (t1, t1emails) in enumerate(team_list):
 
         ti1 = teaminfo[t1]
         t1origin = ti1[TI_ORIGIN]
@@ -1210,11 +1214,8 @@ def build_graph(teams, teaminfo, emails, regions, event_topics, autoteams):
                 assert False, "bad color scheme {}".format(COLOR_SCHEME)
             t1date = t1origininfo['dates'] if isinstance(t1origininfo['dates'], datetime.date) else t1origininfo['dates'][t1event] 
 
-        for t2,t2emails in teams.items():
-            
-            if t1 == t2:
-                continue
-            
+        for t2, t2emails in team_list[i1 + 1:]:
+
             ti2 = teaminfo[t2]
             t2origin = ti2[TI_ORIGIN]
             t2event = ti2[TI_EVENT]
@@ -1269,48 +1270,36 @@ def build_graph(teams, teaminfo, emails, regions, event_topics, autoteams):
             if BUILD_GRAPH and (FULL_GRAPH and common_len > 0 or
                                 not FULL_GRAPH and common_len >= TEAM_SIZE):
                 if t1 not in teamindexes:
-                    v = g.add_vertex()
-                    teamindexes[t1] = t1idx = v.index
-                    t1origin = teaminfo[t1][TI_ORIGIN]
+                    teamindexes[t1] = t1idx = len(vertex_attrs['team'])
                     if PLOT_LABELS:
-                        v['label'] = t1name
-                        v['label_color'] = LABELS_COLOR
-                    v['color'] = t1color
-                    v['size'] = len(t1emails)
-                    v['team'] = t1
+                        vertex_attrs['label'].append(t1name)
+                        vertex_attrs['label_color'].append(LABELS_COLOR)
+                    vertex_attrs['color'].append(t1color)
+                    vertex_attrs['size'].append(len(t1emails))
+                    vertex_attrs['team'].append(t1)
                 else:
                     t1idx = teamindexes[t1]
                 if t2 not in teamindexes:
-                    v = g.add_vertex()
-                    teamindexes[t2] = t2idx = v.index
-                    t2origin = teaminfo[t2][TI_ORIGIN]
+                    teamindexes[t2] = t2idx = len(vertex_attrs['team'])
                     if PLOT_LABELS:
-                        v['label'] = t2name
-                        v['label_color'] = LABELS_COLOR
-                    v['color'] = t2color
-                    v['size'] = len(t2emails)
-                    v['team'] = t2
+                        vertex_attrs['label'].append(t2name)
+                        vertex_attrs['label_color'].append(LABELS_COLOR)
+                    vertex_attrs['color'].append(t2color)
+                    vertex_attrs['size'].append(len(t2emails))
+                    vertex_attrs['team'].append(t2)
                 else:
                     t2idx = teamindexes[t2]
-                weight = len(common_emails)
                 if t1date < t2date:
-                    e = g.add_edge(t1idx, t2idx)
-                    key = str((t1idx, t2idx))
-                    if key not in edges_to_print:
-                        edges_to_print[key] = (t1talentteam, '' if t1talentteam != 0 else '|'.join(t1emails),
-                                               t2talentteam, '' if t2talentteam != 0 else '|'.join(t2emails),
-                                               weight)
+                    graph_edges.append((t1idx, t2idx))
                 else:
-                    e = g.add_edge(t2idx, t1idx)
-                    key = str((t2idx, t1idx))
-                    if key not in edges_to_print:
-                        edges_to_print[key] = (t2talentteam, '' if t2talentteam != 0 else '|'.join(t2emails),
-                                               t1talentteam, '' if t1talentteam != 0 else '|'.join(t1emails),
-                                               weight)
-                e['weight'] = weight
-                e['color'] = EDGES_COLOR
+                    graph_edges.append((t2idx, t1idx))
+                edge_weights.append(len(common_emails))
                 
     if BUILD_GRAPH:
+        g = igraph.Graph(n=len(vertex_attrs['team']), edges=graph_edges, directed=True,
+                         vertex_attrs=vertex_attrs,
+                         edge_attrs={'weight': edge_weights,
+                                     'color': [EDGES_COLOR] * len(graph_edges)})
         debug()
         debug('graph size: v {} e {}'.format(g.vcount(), g.ecount()))            
         debug('teams in graph', len(teamindexes))
