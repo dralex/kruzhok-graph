@@ -1,6 +1,7 @@
 0) Для запуска понадобятся python3 и дополнительные пакеты:
    - csv
    - igraph
+   - pycairo или cairocffi (картинки графа и легенды)
 
 1) Загрузить команды из Таланта в XLS по запросу https://tools.nti-contest.ru/metabase/question/910-komandy-v-talante
    Сконвертировать команды в CSV с разделителем : и квотингом через " в файл olddata/talent-export.csv
@@ -37,4 +38,31 @@
    - FILTER_REGIONS - строить граф только по участникам из регионов (список номеров региона)
 ...
 
+7) Построить легенду цветов мероприятий make-legend.py (event-labels.svg и event-labels.png)
+
 PROFIT!
+
+Мероприятия и легенда
+---------------------
+
+  talent-export.csv ──► convert-talent.py ── EVENT_ORIGINS: мероприятие ─► один источник
+                              │ olddata/talent-*-teams.csv, talent-*-dates.csv
+                         hash-emails.py
+                              │ data/*-teams-hash.csv, data/*-dates.csv
+                              ▼
+  data/event-colors.csv ─► match-teams.py ── TeamOrigins, EventOrigins ─► граф, статистика
+              │                 │
+              └──────────► make-legend.py ─► event-labels.svg/png
+
+- TeamOrigins (match-teams.py) - источники команд: active, type (onti, hackathon,
+  projects, contest), season, teams, dates (файл или дата), selections, limit
+  (максимальный размер команды).
+- Даты в *-dates.csv: dd.mm.yyyy или ISO из Таланта (2026-11-16T10:00:00+03:00).
+- EventOrigins - мероприятия, выгруженные в нескольких источниках, и источник, в
+  котором они считаются; в convert-talent.py то же делает EVENT_ORIGINS.
+- event-colors.csv - цвет каждого активного источника. Сезон ОНТИ - свой оттенок,
+  этап - яркость: Этап 2 темнее всего, далее Финал, Студтрек отбор, Студтрек финал,
+  Junior финал.
+- Легенда: НТО - таблица сезон × этап (сезон без финала помечен «идёт»), другие
+  мероприятия - по типу, одна строка на цвет. Новый источник требует цвета, а не
+  из ОНТИ - ещё и названия в LEGEND_NAMES (make-legend.py), иначе скрипт падает.
