@@ -26,12 +26,15 @@ FILTER_REGIONS = []      # build from these regions only (empty: all)
 
 MAKE_LEGEND = 'make-legend.py'
 SOURCE_DIR = 'dashboard'
-SOURCE_FILES = ('index.html', 'dashboard.css', 'dashboard-model.js', 'dashboard.js')
+SOURCE_FILES = ('index.html', 'dashboard.css', 'dashboard-i18n.js', 'dashboard-model.js',
+                'dashboard.js')
 OUTPUT_DIR = 'www'
 DATA_FILE = 'data.js'
 DATA_VARIABLE = 'KRUZHOK_DATA'
 REGION_CODES_FILE = 'region-codes.csv'
-REGION_NAME = 'Регион {}'
+REGION_NAME = {'ru': 'Регион {}', 'en': 'Region {}'}
+LANGUAGES = ('ru', 'en')                     # the first is the default and the source
+TRANSLATIONS_FILE = 'translations-{}.csv'    # in SOURCE_DIR: Russian text:translation
 
 LAYOUT_CACHE = 'dashboard-layout.csv'
 LAYOUT_GRID = 'nogrid'   # as plot_graph(); 'grid' is much faster for big graphs
@@ -44,8 +47,7 @@ WHOLE_SCOPE = 0          # layout cache scope of the whole graph, regions use co
 COORD_DIGITS = 1
 
 SEX_STEPS = 10
-REGION_LEGEND = ((0, 'нет данных'), (2, 'один регион'), (3, 'разные регионы'))
-UNKNOWN_SEX = 'пол неизвестен'
+REGION_LEGEND = ((0, 'none'), (2, 'one'), (3, 'many'))   # category, label key of the page
 
 # ------------------------------------------------------------------------------
 # Modules
@@ -84,6 +86,25 @@ def read_region_codes(fname):
             codes[int(row[0])] = row[1]
     return codes
 
+class Texts:
+    # a Russian text in all languages
+    def __init__(self):
+        self.tables = {}
+        for lang in LANGUAGES[1:]:
+            fname = os.path.join(SOURCE_DIR, TRANSLATIONS_FILE.format(lang))
+            reader = csv.reader(open(fname, encoding='utf-8'), delimiter=':')
+            self.tables[lang] = dict(row for row in reader if len(row) == 2)
+
+    def get(self, text, required=True):
+        result = {LANGUAGES[0]: text}
+        for lang, table in self.tables.items():
+            if text not in table:
+                assert not required, 'no {} translation for "{}" in {}'.format(
+                    lang, text, TRANSLATIONS_FILE.format(lang))
+                log('no {} translation for "{}"'.format(lang, text))
+            result[lang] = table.get(text, text)
+        return result
+
 # ------------------------------------------------------------------------------
 # Graph runs
 # ------------------------------------------------------------------------------
@@ -103,7 +124,7 @@ def summary_data(mt):
     s = mt.summary
     graph = s.get('graph', (0, 0))
     clusters = s.get('clusters', (0, 0, 0, 0))
-    return {'lines': mt.summary_lines(),
+    return {'lines': dict((lang, mt.summary_lines(lang)) for lang in LANGUAGES),
             'tiles': {'students': s['students'], 'teams': s['teams'], 'events': s['events'],
                       'vertices': graph[0], 'edges': graph[1], 'clusters': clusters[0],
                       'giantVertices': clusters[1], 'giantEdges': clusters[2],
@@ -191,37 +212,43 @@ def fit_layout(coords, picture):
 # Data
 # ------------------------------------------------------------------------------
 
-def origin_title(ml, origin):
+def origin_title(ml, origin, texts):
     m = ml.ONTI_KEY.match(origin)
     if m:
         track, season, stage = m.group(1) or '', m.group(2), m.group(3) or ''
         for title, stage_title, keys in ml.ONTI_COLUMNS:
             if (track, stage) in keys:
-                return '{} {}: {}, {}'.format(ml.ONTI_TITLE, season, title, stage_title.lower())
-    return ml.LEGEND_NAMES[origin]
+                onti = texts.get(ml.ONTI_TITLE)
+                title = texts.get(title)
+                stage_title = texts.get(stage_title)
+                return dict((lang, '{} {}: {}, {}'.format(onti[lang], season, title[lang],
+                                                          stage_title[lang].lower()))
+                            for lang in LANGUAGES)
+    return texts.get(ml.LEGEND_NAMES[origin])
 
-def origins_data(ml, mt, colors):
+def origins_data(ml, mt, colors, texts):
     origins = []
     index = {}
     for origin, info in mt.TeamOrigins.items():
         if not info['active']:
             continue
         index[origin] = len(origins)
-        origins.append({'key': origin, 'title': origin_title(ml, origin),
+        origins.append({'key': origin, 'title': origin_title(ml, origin, texts),
                         'color': colors[origin], 'type': info['type']})
     seasons, finals, groups = ml.legend_data(mt.TeamOrigins, colors)
     legend = {
-        'ontiTitle': ml.ONTI_TITLE,
-        'running': ml.ONTI_RUNNING,
-        'columns': [[c[0], c[1]] for c in ml.ONTI_COLUMNS],
+        'ontiTitle': texts.get(ml.ONTI_TITLE),
+        'running': texts.get(ml.ONTI_RUNNING),
+        'columns': [[texts.get(c[0]), texts.get(c[1])] for c in ml.ONTI_COLUMNS],
         'seasons': [{'season': season,
                      'cells': [index.get(seasons[season].get(i)) for i in range(len(ml.ONTI_COLUMNS))],
                      'running': season not in finals}
                     for season in sorted(seasons)],
-        'othersTitle': ml.OTHERS_TITLE,
-        'groups': [{'title': title,
+        'othersTitle': texts.get(ml.OTHERS_TITLE),
+        'groups': [{'title': texts.get(title),
                     'rows': [{'color': row[0],
-                              'items': [{'name': item[0], 'origins': [index[o] for o in item[1]]}
+                              'items': [{'name': texts.get(item[0]),
+                                         'origins': [index[o] for o in item[1]]}
                                         for item in row[1]]}
                              for row in groups[typ]]}
                    for typ, title in ml.LEGEND_GROUPS if typ in groups]
@@ -244,14 +271,13 @@ def color_legends(mt):
     for fem in range(SEX_STEPS + 1):
         ti[mt.TI_FEMALE] = fem
         ti[mt.TI_SEX] = SEX_STEPS
-        sex.append({'color': mt.get_sex_color(ti),
-                    'label': '{}%'.format(fem * 100 // SEX_STEPS)})
+        sex.append({'color': mt.get_sex_color(ti), 'share': fem * 100 // SEX_STEPS})
     ti[mt.TI_SEX] = 0
-    unknown = {'color': mt.get_sex_color(ti), 'label': UNKNOWN_SEX}
+    unknown = {'color': mt.get_sex_color(ti)}
     reg = []
-    for cat, label in REGION_LEGEND:
+    for cat, key in REGION_LEGEND:
         ti[mt.TI_REGIONS] = cat
-        reg.append({'color': mt.get_reg_color(ti), 'label': label})
+        reg.append({'color': mt.get_reg_color(ti), 'key': key})
     return {'sex': sex, 'sexUnknown': unknown, 'reg': reg}
 
 def date_days(date):
@@ -317,7 +343,10 @@ def build():
     inputs = mt.read_inputs()
     colors = inputs[3]
     region_codes = read_region_codes(os.path.join(mt.DATADIR, REGION_CODES_FILE))
-    origins, origin_index, legend = origins_data(ml, mt, colors)
+    texts = Texts()
+    for lang in LANGUAGES:
+        assert lang in mt.SUMMARY_TEXTS, 'no summary texts for {}'.format(lang)
+    origins, origin_index, legend = origins_data(ml, mt, colors, texts)
     cache = read_layout_cache(LAYOUT_CACHE)
 
     log('whole graph...')
@@ -339,7 +368,10 @@ def build():
     regions = []
     views = []
     for code in sorted(codes):
-        name = region_codes.get(code, REGION_NAME.format(code))
+        if code in region_codes:
+            name = texts.get(region_codes[code], required=False)
+        else:
+            name = dict((lang, REGION_NAME[lang].format(code)) for lang in LANGUAGES)
         region = {'code': code, 'name': name, 'teams': 0}
         regions.append(region)
         if not REGION_LAYOUTS:
@@ -349,8 +381,8 @@ def build():
             continue
         rg = run['graph']
         region['teams'] = len(run['teams'])
-        log('region {} {}: teams {}, graph: v {} e {}'.format(code, name, len(run['teams']),
-                                                             rg.vcount(), rg.ecount()))
+        log('region {} {}: teams {}, graph: v {} e {}'.format(
+            code, name[LANGUAGES[0]], len(run['teams']), rg.vcount(), rg.ecount()))
         view = {'region': code, 'nodes': [], 'x': [], 'y': [],
                 'picture': mt.region_picture_size(len(run['teams'])),
                 'summary': run['summary']}
@@ -364,6 +396,8 @@ def build():
 
     data.update({
         'built': datetime.date.today().isoformat(),
+        'languages': list(LANGUAGES),
+        'summaryNone': dict((lang, mt.SUMMARY_TEXTS[lang]['none']) for lang in LANGUAGES),
         'names': TEAM_NAMES,
         'github': mt.USE_GITHUB,
         'teamSize': mt.TEAM_SIZE,

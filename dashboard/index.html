@@ -13,79 +13,84 @@
 </head>
 <body>
 <header class="top">
-  <h1>Граф команд Кружкового движения</h1>
+  <h1 data-i18n="heading">Граф команд Кружкового движения</h1>
   <span id="built" class="muted"></span>
   <div class="top-controls">
-    <div id="scheme" class="segmented" role="group" aria-label="Цвет команд">
-      <button type="button" data-scheme="events">Мероприятия</button>
-      <button type="button" data-scheme="sex">Пол</button>
-      <button type="button" data-scheme="reg">Регионы</button>
+    <div id="scheme" class="segmented" role="group" aria-label="Цвет команд" data-i18n-attr="aria-label:scheme">
+      <button type="button" data-scheme="events" data-i18n="scheme.events">Мероприятия</button>
+      <button type="button" data-scheme="sex" data-i18n="scheme.sex">Пол</button>
+      <button type="button" data-scheme="reg" data-i18n="scheme.reg">Регионы</button>
     </div>
-    <button type="button" id="png" title="Сохранить видимую часть графа">PNG</button>
-    <button type="button" id="reset" title="Сбросить фильтры и вид">Сброс</button>
+    <button type="button" id="png" title="Сохранить видимую часть графа" data-i18n-attr="title:png.title">PNG</button>
+    <button type="button" id="reset" title="Сбросить фильтры и вид" data-i18n="reset" data-i18n-attr="title:reset.title">Сброс</button>
+    <div id="lang" class="segmented" role="group" aria-label="Язык" data-i18n-attr="aria-label:language">
+      <button type="button" data-lang="ru" title="Русский" lang="ru">RU</button>
+      <button type="button" data-lang="en" title="English" lang="en">EN</button>
+    </div>
   </div>
 </header>
 <main class="layout">
-  <aside class="panel left" aria-label="Фильтры и слои">
+  <aside class="panel left" aria-label="Фильтры и слои" data-i18n-attr="aria-label:filters">
     <section id="search-section">
-      <h2>Поиск команды</h2>
-      <input type="search" id="search" placeholder="Название команды" autocomplete="off">
+      <h2 data-i18n="search.title">Поиск команды</h2>
+      <input type="search" id="search" placeholder="Название команды" autocomplete="off" data-i18n-attr="placeholder:search.placeholder">
       <ul id="search-results" class="results"></ul>
     </section>
     <section>
-      <h2>Регион</h2>
-      <select id="region" aria-label="Регион"></select>
-      <label class="check"><input type="checkbox" id="own"> своя раскладка региона</label>
+      <h2 data-i18n="region.title">Регион</h2>
+      <select id="region" aria-label="Регион" data-i18n-attr="aria-label:region.title"></select>
+      <label class="check"><input type="checkbox" id="own"> <span data-i18n="region.own">своя раскладка региона</span></label>
     </section>
     <section>
-      <h2>Период</h2>
+      <h2 data-i18n="period.title">Период</h2>
       <div class="period">
-        <select id="year-from" aria-label="С года"></select>
+        <select id="year-from" aria-label="С года" data-i18n-attr="aria-label:period.from"></select>
         <span>—</span>
-        <select id="year-to" aria-label="По год"></select>
+        <select id="year-to" aria-label="По год" data-i18n-attr="aria-label:period.to"></select>
       </div>
     </section>
     <section>
-      <h2>Связи</h2>
+      <h2 data-i18n="edges.title">Связи</h2>
       <label class="check"><input type="checkbox" id="edge-single"> <span id="edge-single-label"></span></label>
       <label class="check"><input type="checkbox" id="edge-team"> <span id="edge-team-label"></span></label>
       <label class="check"><input type="checkbox" id="edge-selection"> <span id="edge-selection-label"></span></label>
-      <label class="check"><input type="checkbox" id="isolated"> команды без видимых связей</label>
+      <label class="check"><input type="checkbox" id="isolated"> <span data-i18n="isolated">команды без видимых связей</span></label>
     </section>
     <section id="color-legend" hidden></section>
     <section>
-      <h2>Мероприятия</h2>
+      <h2 data-i18n="layers.title">Мероприятия</h2>
       <div id="layers"></div>
     </section>
   </aside>
   <div class="map" id="map">
-    <canvas id="graph" tabindex="0" aria-label="Граф команд: перетаскивание, колесо мыши, клавиши + − 0 и стрелки"></canvas>
+    <canvas id="graph" tabindex="0" aria-label="Граф команд: перетаскивание, колесо мыши, клавиши + − 0 и стрелки" data-i18n-attr="aria-label:canvas"></canvas>
     <div class="map-controls">
-      <button type="button" id="zoom-in" title="Приблизить">+</button>
-      <button type="button" id="zoom-out" title="Отдалить">−</button>
-      <button type="button" id="zoom-fit" title="Показать весь граф">⤢</button>
+      <button type="button" id="zoom-in" title="Приблизить" data-i18n-attr="title:zoom.in">+</button>
+      <button type="button" id="zoom-out" title="Отдалить" data-i18n-attr="title:zoom.out">−</button>
+      <button type="button" id="zoom-fit" title="Показать весь граф" data-i18n-attr="title:zoom.fit">⤢</button>
     </div>
     <div id="tooltip" class="tooltip" hidden></div>
     <div id="message" class="message" hidden></div>
   </div>
-  <aside class="panel right" aria-label="Сводка">
+  <aside class="panel right" aria-label="Сводка" data-i18n-attr="aria-label:summary">
     <section id="card" class="card" hidden></section>
     <section>
       <h2 id="summary-title">Сводка</h2>
       <div id="tiles" class="tiles"></div>
       <p id="summary-note" class="muted" hidden></p>
-      <h3>Видимый граф</h3>
+      <h3 data-i18n="visible.title">Видимый граф</h3>
       <div id="visible" class="tiles"></div>
     </section>
     <section>
       <details open>
-        <summary>Полная сводка</summary>
+        <summary data-i18n="summary.full">Полная сводка</summary>
         <div id="summary" class="summary"></div>
       </details>
     </section>
   </aside>
 </main>
 <script src="data.js"></script>
+<script src="dashboard-i18n.js"></script>
 <script src="dashboard-model.js"></script>
 <script src="dashboard.js"></script>
 </body>

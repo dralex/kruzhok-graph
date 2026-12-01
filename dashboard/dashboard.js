@@ -58,6 +58,7 @@
 
   var data = window.KRUZHOK_DATA;
   var M = window.KruzhokModel;
+  var S = window.KruzhokStrings;
 
   function el(id) {
     return document.getElementById(id);
@@ -81,26 +82,41 @@
     return d;
   }
 
-  function fmt(n) {
-    return Number(n).toLocaleString('ru-RU');
+  function strings() {
+    return S[state.lang] || S[data.languages[0]];
   }
 
-  function pad(n) {
-    return (n < 10 ? '0' : '') + n;
+  // a page text of the current language, {0}, {1}... replaced by the arguments
+  function t(key) {
+    var table = strings();
+    var text = key in table ? table[key] : S[data.languages[0]][key];
+    var args = arguments;
+    return String(text).replace(/\{(\d+)\}/g, function (m, k) {
+      return String(args[Number(k) + 1]);
+    });
+  }
+
+  // a data text: {language: text}
+  function tr(texts) {
+    return texts[state.lang] !== undefined ? texts[state.lang] : texts[data.languages[0]];
+  }
+
+  function fmt(n) {
+    return Number(n).toLocaleString(t('locale'));
   }
 
   function dateText(days) {
-    var d = new Date(days * DAY_MS);
-    return pad(d.getUTCDate()) + '.' + pad(d.getUTCMonth() + 1) + '.' + d.getUTCFullYear();
+    return new Date(days * DAY_MS).toLocaleDateString(
+      t('locale'), Object.assign({timeZone: 'UTC'}, strings().dateOptions));
   }
 
   function clamp(v, lo, hi) {
     return Math.max(lo, Math.min(hi, v));
   }
 
-  if (!data || !M) {
+  if (!data || !M || !S) {
     var message = el('message');
-    message.textContent = 'Нет данных: соберите data.js скриптом build-dashboard.py';
+    message.textContent = S ? S.ru.noData : 'No data: build data.js with build-dashboard.py';
     message.hidden = false;
     return;
   }
@@ -116,6 +132,11 @@
     maxRadius = Math.max(maxRadius, radii[ri]);
   }
   var adjacency = buildAdjacency();
+  var edgeCounts = {single: 0, selection: 0};
+  for (var ej = 0; ej < prep.m; ej++) {
+    edgeCounts.single += data.edges.w[ej] < data.teamSize ? 1 : 0;
+    edgeCounts.selection += data.edges.sel[ej];
+  }
   var edgeBuckets = buildEdgeBuckets();
   var lowerNames = null;
 
@@ -789,7 +810,7 @@
   // ---------------------------------------------------------------------------
 
   function teamTitle(i) {
-    return data.names ? data.nodes.name[i] : 'Команда';
+    return data.names ? data.nodes.name[i] : t('team');
   }
 
   function eventDate(i) {
@@ -807,11 +828,11 @@
     tip.appendChild(make('strong', null, teamTitle(i)));
     var origin = make('div');
     origin.appendChild(dot(data.origins[prep.origin[i]].color));
-    origin.appendChild(document.createTextNode(' ' + data.origins[prep.origin[i]].title));
+    origin.appendChild(document.createTextNode(' ' + tr(data.origins[prep.origin[i]].title)));
     tip.appendChild(origin);
     tip.appendChild(make('div', null, data.events.name[data.nodes.event[i]]));
-    tip.appendChild(make('div', 'muted', dateText(eventDate(i)) + ' · участников: ' +
-                         data.nodes.size[i]));
+    tip.appendChild(make('div', 'muted', t('tooltip.size', dateText(eventDate(i)),
+                                           data.nodes.size[i])));
     tip.hidden = false;
     var left = px + TOOLTIP_OFFSET_PX;
     var top = py + TOOLTIP_OFFSET_PX;
@@ -853,35 +874,37 @@
     head.appendChild(make('h3', null, teamTitle(i)));
     var close = make('button', null, '×');
     close.type = 'button';
-    close.title = 'Закрыть';
+    close.title = t('close');
     close.addEventListener('click', function () { selectNode(-1, false); });
     head.appendChild(close);
     card.appendChild(head);
     var line = make('p');
     line.appendChild(dot(origin.color));
-    line.appendChild(document.createTextNode(' ' + origin.title));
+    line.appendChild(document.createTextNode(' ' + tr(origin.title)));
     card.appendChild(line);
     card.appendChild(make('p', null, data.events.name[nodes.event[i]]));
-    card.appendChild(make('p', 'muted', 'Дата: ' + dateText(eventDate(i))));
+    card.appendChild(make('p', 'muted', t('card.date', dateText(eventDate(i)))));
     var size = nodes.size[i];
     var unknown = size - nodes.sexKnown[i];
-    card.appendChild(make('p', null, 'Участников: ' + size + ' (юношей ' +
-                          (nodes.sexKnown[i] - nodes.fem[i]) + ', девушек ' + nodes.fem[i] +
-                          (unknown > 0 ? ', пол неизвестен у ' + unknown : '') + ')'));
-    var regs = nodes.regs[i].map(function (code) { return regionNames[code] || String(code); });
-    card.appendChild(make('p', null, 'Регионы: ' + (regs.length ? regs.join(', ') : 'нет данных') +
-                          (regs.length ? ' (известны у ' + nodes.regKnown[i] + ' из ' + size + ')' : '')));
+    var male = nodes.sexKnown[i] - nodes.fem[i];
+    card.appendChild(make('p', null, unknown > 0 ?
+                          t('card.sizeUnknown', size, male, nodes.fem[i], unknown) :
+                          t('card.size', size, male, nodes.fem[i])));
+    var regs = nodes.regs[i].map(regionName);
+    card.appendChild(make('p', null, regs.length ?
+                          t('card.regions', regs.join(', '), nodes.regKnown[i], size) :
+                          t('card.noRegions')));
     if (data.github) {
-      card.appendChild(make('p', null, 'GitHub: ' + nodes.github[i] + ' из ' + size));
+      card.appendChild(make('p', null, t('card.github', nodes.github[i], size)));
     }
     if (!vis.nodes[i]) {
-      card.appendChild(make('p', 'muted', 'Команда скрыта фильтрами'));
+      card.appendChild(make('p', 'muted', t('card.hidden')));
       return;
     }
     var links = [];
     eachVisibleLink(i, function (j, other) { links.push({j: j, other: other}); });
     links.sort(function (a, b) { return eventDate(a.other) - eventDate(b.other); });
-    card.appendChild(make('h3', null, 'Связи: ' + links.length));
+    card.appendChild(make('h3', null, t('card.links', links.length)));
     var list = make('ul', 'links');
     links.slice(0, LINKS_MAX).forEach(function (link) {
       var other = link.other;
@@ -890,9 +913,9 @@
       // the arrow shows the order of the teams in time
       button.appendChild(make('span', 'muted', data.edges.dst[link.j] === i ? '←' : '→'));
       button.appendChild(dot(data.origins[prep.origin[other]].color));
-      var text = dateText(eventDate(other)) + ' · ' + data.origins[prep.origin[other]].title +
+      var text = dateText(eventDate(other)) + ' · ' + tr(data.origins[prep.origin[other]].title) +
                  (data.names ? ' · ' + data.nodes.name[other] : '') +
-                 ' · общих: ' + data.edges.w[link.j];
+                 ' · ' + t('card.shared', data.edges.w[link.j]);
       button.appendChild(make('span', null, text));
       button.addEventListener('click', function () { selectNode(other, true); });
       var li = make('li');
@@ -901,7 +924,7 @@
     });
     card.appendChild(list);
     if (links.length > LINKS_MAX) {
-      card.appendChild(make('p', 'muted', 'и ещё ' + (links.length - LINKS_MAX)));
+      card.appendChild(make('p', 'muted', t('card.more', links.length - LINKS_MAX)));
     }
   }
 
@@ -932,7 +955,7 @@
       found++;
     }
     if (found === 0) {
-      results.appendChild(make('li', 'muted', 'Нет среди видимых команд'));
+      results.appendChild(make('li', 'muted', t('search.none')));
     }
   }
 
@@ -944,7 +967,7 @@
     var b = make('button', cls);
     b.type = 'button';
     var teams = origins.reduce(function (sum, k) { return sum + prep.originNodes[k]; }, 0);
-    b.title = title + ': команд в графе ' + teams;
+    b.title = t('layers.teams', title, teams);
     if (teams === 0) {
       b.classList.add('no-teams');
     }
@@ -971,13 +994,13 @@
     var legend = data.legend;
     var all = data.origins.map(function (o, k) { return k; });
     var actions = make('div', 'layer-actions');
-    var showAll = make('button', null, 'Все');
+    var showAll = make('button', null, t('layers.all'));
     showAll.type = 'button';
     showAll.addEventListener('click', function () {
       state.hidden = {};
       applyState(false);
     });
-    var hideAll = make('button', null, 'Ничего');
+    var hideAll = make('button', null, t('layers.none'));
     hideAll.type = 'button';
     hideAll.addEventListener('click', function () {
       all.forEach(function (k) { state.hidden[k] = true; });
@@ -1001,15 +1024,17 @@
     var table = make('table', 'onti');
     var head = make('tr');
     var corner = make('th');
-    corner.appendChild(layerButton(cells(function () { return true; }), 'season', legend.ontiTitle));
-    corner.lastChild.textContent = legend.ontiTitle;
+    corner.appendChild(layerButton(cells(function () { return true; }), 'season',
+                                   tr(legend.ontiTitle)));
+    corner.lastChild.textContent = tr(legend.ontiTitle);
     head.appendChild(corner);
     for (var c = 0; c < legend.columns.length;) {
       var span = 1;
-      while (c + span < legend.columns.length && legend.columns[c + span][0] === legend.columns[c][0]) {
+      while (c + span < legend.columns.length &&
+             tr(legend.columns[c + span][0]) === tr(legend.columns[c][0])) {
         span++;
       }
-      var track = make('th', 'track', legend.columns[c][0]);
+      var track = make('th', 'track', tr(legend.columns[c][0]));
       track.colSpan = span;
       head.appendChild(track);
       c += span;
@@ -1020,8 +1045,8 @@
     legend.columns.forEach(function (column, col) {
       var th = make('th');
       var b = layerButton(cells(function (s, k) { return k === col; }), 'stage',
-                          column[0] + ', ' + column[1]);
-      b.textContent = column[1];
+                          tr(column[0]) + ', ' + tr(column[1]));
+      b.textContent = tr(column[1]);
       th.appendChild(b);
       stages.appendChild(th);
     });
@@ -1030,7 +1055,7 @@
       var row = make('tr');
       var th = make('th', 'season');
       var b = layerButton(season.cells.filter(function (k) { return k !== null; }), 'season',
-                          legend.ontiTitle + ' ' + season.season);
+                          tr(legend.ontiTitle) + ' ' + season.season);
       b.textContent = season.season;
       th.appendChild(b);
       row.appendChild(th);
@@ -1039,7 +1064,7 @@
         if (k === null) {
           td.appendChild(make('span', 'empty-cell', '·'));
         } else {
-          var cell = layerButton([k], null, data.origins[k].title);
+          var cell = layerButton([k], null, tr(data.origins[k].title));
           cell.appendChild(dot(data.origins[k].color));
           td.appendChild(cell);
         }
@@ -1050,18 +1075,18 @@
     root.appendChild(table);
     // seasons without finals yet, under the table to keep it narrow
     legend.seasons.filter(function (season) { return season.running; }).forEach(function (season) {
-      root.appendChild(make('p', 'running', season.season + ' — ' + legend.running));
+      root.appendChild(make('p', 'running', season.season + ' — ' + tr(legend.running)));
     });
 
     legend.groups.forEach(function (group) {
       var box = make('div', 'group');
-      box.appendChild(make('h3', null, group.title));
+      box.appendChild(make('h3', null, tr(group.title)));
       group.rows.forEach(function (row) {
         var line = make('div', 'group-row');
         row.items.forEach(function (item) {
-          var chip = layerButton(item.origins, 'chip', item.name);
+          var chip = layerButton(item.origins, 'chip', tr(item.name));
           chip.appendChild(dot(row.color));
-          chip.appendChild(make('span', null, item.name));
+          chip.appendChild(make('span', null, tr(item.name)));
           line.appendChild(chip);
         });
         box.appendChild(line);
@@ -1088,11 +1113,15 @@
     box.hidden = false;
     var items;
     if (state.scheme === 'sex') {
-      box.appendChild(make('h2', null, 'Доля девушек в команде'));
-      items = data.colorLegends.sex.concat([data.colorLegends.sexUnknown]);
+      box.appendChild(make('h2', null, t('legend.sex')));
+      items = data.colorLegends.sex.map(function (item) {
+        return {color: item.color, label: item.share + '%'};
+      }).concat([{color: data.colorLegends.sexUnknown.color, label: t('legend.sexUnknown')}]);
     } else {
-      box.appendChild(make('h2', null, 'Регионы участников команды'));
-      items = data.colorLegends.reg;
+      box.appendChild(make('h2', null, t('legend.reg')));
+      items = data.colorLegends.reg.map(function (item) {
+        return {color: item.color, label: t('legend.reg.' + item.key)};
+      });
     }
     var row = make('div', 'legend-row');
     items.forEach(function (item) {
@@ -1104,17 +1133,70 @@
     box.appendChild(row);
   }
 
-  function buildControls() {
-    var built = 'сборка ' + data.built;
+  function regionName(code) {
+    return regionNames[code] ? tr(regionNames[code]) : String(code);
+  }
+
+  // the texts of the current language: static elements, lists and the layers
+  function buildTexts() {
+    document.documentElement.lang = state.lang;
+    document.title = t('title');
+    Array.prototype.forEach.call(document.querySelectorAll('[data-i18n]'), function (e) {
+      e.textContent = t(e.getAttribute('data-i18n'));
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-i18n-attr]'), function (e) {
+      e.getAttribute('data-i18n-attr').split(';').forEach(function (pair) {
+        var parts = pair.split(':');
+        e.setAttribute(parts[0], t(parts[1]));
+      });
+    });
+
+    var built = [t('built', data.built)];
     if (!data.names) {
-      built += ' · без названий команд';
+      built.push(t('built.noNames'));
     }
     if (data.filterRegions.length > 0) {
-      built += ' · регионы: ' + data.filterRegions.map(function (c) {
-        return regionNames[c] || c;
-      }).join(', ');
+      built.push(t('built.regions', data.filterRegions.map(regionName).join(', ')));
     }
-    el('built').textContent = built;
+    el('built').textContent = built.join(' · ');
+
+    var region = el('region');
+    region.textContent = '';
+    region.appendChild(make('option', null,
+                            t(data.filterRegions.length > 0 ? 'region.selected' : 'region.whole')));
+    region.lastChild.value = '';
+    data.regions.filter(function (r) { return prep.regionNodes[r.code]; })
+      .sort(function (a, b) { return tr(a.name).localeCompare(tr(b.name), t('locale')); })
+      .forEach(function (r) {
+        // teams of the region graph, as its own layout shows them
+        var v = prep.views[r.code];
+        var teams = v && v.nodes.length > 0 ? v.nodes.length : prep.regionNodes[r.code];
+        var option = make('option', null, tr(r.name) + ' (' + teams + ')');
+        option.value = String(r.code);
+        region.appendChild(option);
+      });
+
+    el('edge-single-label').textContent = data.teamSize === VERTEX_MIN_TEAM ?
+      t('edges.single', fmt(edgeCounts.single)) :
+      t('edges.singleRange', data.teamSize - 1, fmt(edgeCounts.single));
+    el('edge-team-label').textContent = t('edges.team', data.teamSize,
+                                          fmt(prep.m - edgeCounts.single));
+    el('edge-selection-label').textContent = t('edges.selection', fmt(edgeCounts.selection));
+
+    el('layers').textContent = '';
+    layerButtons = [];
+    buildLayers();
+  }
+
+  function buildControls() {
+    Array.prototype.forEach.call(el('lang').querySelectorAll('button'), function (b) {
+      b.addEventListener('click', function () {
+        state.lang = b.getAttribute('data-lang');
+        buildTexts();
+        updateColorLegend();
+        applyState(false);
+      });
+    });
 
     Array.prototype.forEach.call(el('scheme').querySelectorAll('button'), function (b) {
       b.addEventListener('click', function () {
@@ -1126,19 +1208,6 @@
     });
 
     var region = el('region');
-    region.appendChild(make('option', null,
-                            data.filterRegions.length > 0 ? 'Все выбранные регионы' : 'Вся Россия'));
-    region.lastChild.value = '';
-    data.regions.filter(function (r) { return prep.regionNodes[r.code]; })
-      .sort(function (a, b) { return a.name.localeCompare(b.name, 'ru'); })
-      .forEach(function (r) {
-        // teams of the region graph, as its own layout shows them
-        var v = prep.views[r.code];
-        var teams = v && v.nodes.length > 0 ? v.nodes.length : prep.regionNodes[r.code];
-        var option = make('option', null, r.name + ' (' + teams + ')');
-        option.value = String(r.code);
-        region.appendChild(option);
-      });
     region.addEventListener('change', function () {
       state.region = region.value ? Number(region.value) : null;
       selected = -1;
@@ -1170,18 +1239,6 @@
       });
     });
 
-    var single = 0;
-    var selection = 0;
-    for (var j = 0; j < prep.m; j++) {
-      single += data.edges.w[j] < data.teamSize ? 1 : 0;
-      selection += data.edges.sel[j];
-    }
-    el('edge-single-label').textContent = (data.teamSize === VERTEX_MIN_TEAM ? '1 общий участник' :
-      '1–' + (data.teamSize - 1) + ' общих участника') + ' (' + fmt(single) + ')';
-    el('edge-team-label').textContent = data.teamSize + '+ общих участника (' +
-      fmt(prep.m - single) + ')';
-    el('edge-selection-label').textContent = 'отбор → финал одного мероприятия (' +
-      fmt(selection) + ')';
     [['edge-single', 'single'], ['edge-team', 'team'], ['edge-selection', 'selection'],
      ['isolated', 'isolated']].forEach(function (pair) {
       el(pair[0]).addEventListener('change', function () {
@@ -1196,7 +1253,10 @@
     el('search').addEventListener('input', updateSearch);
 
     el('reset').addEventListener('click', function () {
+      // the language is not a filter
+      var lang = state.lang;
       state = M.defaultState(prep);
+      state.lang = lang;
       selected = -1;
       el('search').value = '';
       buildColors();
@@ -1216,11 +1276,12 @@
         setTimeout(function () { URL.revokeObjectURL(a.href); }, IDLE_REDRAW_MS);
       });
     });
-
-    buildLayers();
   }
 
   function updateControls() {
+    Array.prototype.forEach.call(el('lang').querySelectorAll('button'), function (b) {
+      b.setAttribute('aria-pressed', String(b.getAttribute('data-lang') === state.lang));
+    });
     Array.prototype.forEach.call(el('scheme').querySelectorAll('button'), function (b) {
       b.setAttribute('aria-pressed', String(b.getAttribute('data-scheme') === state.scheme));
     });
@@ -1247,13 +1308,13 @@
   }
 
   // the summary of match-teams.py; "N: M" blocks become bars
-  function renderLines(root, lines) {
+  function renderLines(root, lines, none) {
     var dist = /^(\d+): (\d+)$/;
     root.textContent = '';
     for (var i = 0; i < lines.length; i++) {
       var line = lines[i];
       var next = i + 1 < lines.length ? lines[i + 1] : '';
-      if (/:$/.test(line) && (dist.test(next) || next === 'нет')) {
+      if (/:$/.test(line) && (dist.test(next) || next === none)) {
         root.appendChild(make('h4', null, line.slice(0, -1)));
         var rows = [];
         for (i++; i < lines.length && lines[i] !== ''; i++) {
@@ -1262,7 +1323,7 @@
             rows.push([m[1], Number(m[2])]);
           }
         }
-        root.appendChild(rows.length ? bars(rows) : make('p', 'muted', 'нет'));
+        root.appendChild(rows.length ? bars(rows) : make('p', 'muted', none));
         continue;
       }
       if (line !== '') {
@@ -1290,37 +1351,37 @@
   function renderSummary() {
     var regionView = state.region !== null ? prep.views[state.region] : null;
     var summary = regionView ? regionView.summary : data.summary;
-    var t = summary.tiles;
-    var whole = data.filterRegions.length > 0 ? 'выбранные регионы' : 'вся Россия';
-    el('summary-title').textContent = 'Сводка: ' +
-      (state.region === null ? whole : regionNames[state.region]);
+    var numbers = summary.tiles;
+    var whole = t(data.filterRegions.length > 0 ? 'summary.selected' : 'summary.whole');
+    el('summary-title').textContent = t('summary.of',
+                                        state.region === null ? whole : regionName(state.region));
     var note = el('summary-note');
     note.hidden = state.region === null;
     var items = [];
     if (regionView) {
       // read_teams() counts the participants and the events over all data
-      note.textContent = 'Участники и мероприятия в полной сводке региона посчитаны по всем данным';
+      note.textContent = t('summary.regionNote');
     } else {
-      items.push(['Участники', t.students], ['Мероприятия', t.events]);
-      note.textContent = 'Сводка региона не собиралась (REGION_LAYOUTS = False), ' +
-                         'показана сводка по всем данным';
+      items.push([t('tile.students'), numbers.students], [t('tile.events'), numbers.events]);
+      note.textContent = t('summary.noRegion');
     }
-    items.push(['Команды (2+ участников)', t.teams], ['Команды в графе', t.vertices],
-               ['Переходы', t.edges], ['Кластеры', t.clusters],
-               ['Центральный кластер: команды', t.giantVertices],
-               ['Центральный кластер: участники', t.giantStudents]);
+    items.push([t('tile.teams'), numbers.teams], [t('tile.vertices'), numbers.vertices],
+               [t('tile.edges'), numbers.edges], [t('tile.clusters'), numbers.clusters],
+               [t('tile.giantVertices'), numbers.giantVertices],
+               [t('tile.giantStudents'), numbers.giantStudents]);
     tiles(el('tiles'), items);
-    renderLines(el('summary'), summary.lines);
+    renderLines(el('summary'), tr(summary.lines), tr(data.summaryNone));
   }
 
   function renderVisible() {
     var s = vis.stats;
-    tiles(el('visible'), [['Команды', s.vertices], ['Связи', s.edges], ['Кластеры', s.clusters],
-                          ['Центральный кластер: команды', s.giantVertices],
-                          ['Центральный кластер: связи', s.giantEdges]]);
+    tiles(el('visible'), [[t('visible.teams'), s.vertices], [t('visible.links'), s.edges],
+                          [t('tile.clusters'), s.clusters],
+                          [t('tile.giantVertices'), s.giantVertices],
+                          [t('visible.giantEdges'), s.giantEdges]]);
     var message = el('message');
     message.hidden = s.vertices > 0;
-    message.textContent = 'Нет команд для выбранных фильтров';
+    message.textContent = t('noTeams');
   }
 
   // ---------------------------------------------------------------------------
@@ -1355,12 +1416,14 @@
 
   window.addEventListener('hashchange', function () {
     state = M.decodeState(data, prep, location.hash.slice(1));
+    buildTexts();
     buildColors();
     updateColorLegend();
     applyState(true);
   });
 
   buildControls();
+  buildTexts();
   buildColors();
   updateColorLegend();
   applyState(true);

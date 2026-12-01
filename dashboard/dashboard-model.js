@@ -37,15 +37,16 @@ var KruzhokModel = (function () {
     var keyIndex = {};
     data.origins.forEach(function (o, k) { keyIndex[o.key] = k; });
     return {n: n, m: data.edges.src.length, origin: origin, year: year,
+            languages: data.languages,
             minYear: minYear, maxYear: maxYear, originNodes: originNodes,
             regionNodes: regionNodes, views: views, keyIndex: keyIndex,
             teamSize: data.teamSize};
   }
 
   function defaultState(prep) {
-    return {scheme: 'events', hidden: {}, single: true, team: true, selection: true,
-            yearFrom: prep.minYear, yearTo: prep.maxYear, region: null, own: true,
-            isolated: false};
+    return {lang: prep.languages[0], scheme: 'events', hidden: {}, single: true, team: true,
+            selection: true, yearFrom: prep.minYear, yearTo: prep.maxYear, region: null,
+            own: true, isolated: false};
   }
 
   // the region layout in use, or null for the whole graph
@@ -167,9 +168,12 @@ var KruzhokModel = (function () {
             giant: giant, find: find};
   }
 
-  // the view state in the URL hash: scheme, hidden origins, edges, years, region
+  // the view state in the URL hash: language, scheme, origins, edges, years, region
   function encodeState(data, prep, state) {
     var parts = [];
+    if (state.lang !== prep.languages[0]) {
+      parts.push('lang=' + state.lang);
+    }
     if (state.scheme !== SCHEMES[0]) {
       parts.push('scheme=' + state.scheme);
     }
@@ -210,7 +214,9 @@ var KruzhokModel = (function () {
       }
       var name = part.slice(0, eq);
       var value = part.slice(eq + 1);
-      if (name === 'scheme' && SCHEMES.indexOf(value) >= 0) {
+      if (name === 'lang' && prep.languages.indexOf(value) >= 0) {
+        state.lang = value;
+      } else if (name === 'scheme' && SCHEMES.indexOf(value) >= 0) {
         state.scheme = value;
       } else if (name === 'hide' || name === 'show') {
         var listed = {};

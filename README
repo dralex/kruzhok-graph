@@ -80,10 +80,12 @@ PROFIT!
                 make-legend.py ── legend_data: таблица НТО и группы мероприятий
                      │
               build-dashboard.py ── весь граф ─► раскладка FR (кэш dashboard-layout.csv)
-                     │            └─ каждый регион (FILTER_REGIONS=[r]) ─► сводка + своя раскладка
-                     │  копирует dashboard/{index.html, dashboard.css, dashboard-model.js, dashboard.js}
+                     │            ├─ каждый регион (FILTER_REGIONS=[r]) ─► сводка + своя раскладка
+                     │            └─ dashboard/translations-en.csv ─► тексты {ru, en}
+                     │  копирует dashboard/{index.html, dashboard.css, dashboard-i18n.js,
+                     │                      dashboard-model.js, dashboard.js}
                      ▼
-  www/  index.html  dashboard.css  dashboard-model.js  dashboard.js  data.js
+  www/  index.html  dashboard.css  dashboard-i18n.js  dashboard-model.js  dashboard.js  data.js
                      │  статические файлы: apache2 или просто file://
                      ▼
   браузер: data.js ─► модель (фильтры, кластеры) ─► Canvas (масштаб, сдвиг) + панели
@@ -102,6 +104,13 @@ PROFIT!
   выкл. = FULL_GRAPH = False, «отбор → финал» выкл. = SKIP_SELECTION = True,
   цвет = COLOR_SCHEME, регион = FILTER_REGIONS. Числа видимого графа совпадают со
   сводкой match-teams.py при тех же параметрах.
+- Языки: русский (по умолчанию) и английский, переключатель RU/EN, в адресе #lang=en.
+  Тексты:
+  - сводка - SUMMARY_TEXTS в match-teams.py (summary_lines(lang));
+  - легенда и регионы - dashboard/translations-en.csv (русский текст:перевод); без перевода
+    названия мероприятия сборка падает, регион без перевода - предупреждение и русское название;
+  - подписи страницы - dashboard/dashboard-i18n.js.
+  Названия мероприятий и команд из Таланта не переводятся.
 - www/ и dashboard-layout.csv не коммитятся: в www/ состав команд по полу и регионам.
 - В сводке региона число участников и мероприятий считается по всем данным (так
   работает read_teams() при FILTER_REGIONS).
