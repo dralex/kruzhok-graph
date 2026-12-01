@@ -41,6 +41,9 @@
 
 7) Построить легенду цветов мероприятий make-legend.py (event-labels.svg и event-labels.png)
 
+8) Собрать дашборд build-dashboard.py (каталог www/) и скопировать его на веб-сервер:
+   cp -r www/. /var/www/html/kruzhok/
+
 PROFIT!
 
 Мероприятия и легенда
@@ -67,3 +70,37 @@ PROFIT!
 - Легенда: НТО - таблица сезон × этап (сезон без финала помечен «идёт»), другие
   мероприятия - по типу, одна строка на цвет. Новый источник требует цвета, а не
   из ОНТИ - ещё и названия в LEGEND_NAMES (make-legend.py), иначе скрипт падает.
+
+Дашборд
+-------
+
+  data/*.csv ─► match-teams.py ── read_inputs, read_teams, build_graph, summary_lines
+                     │                (импортируется, поведение не меняется)
+                make-legend.py ── legend_data: таблица НТО и группы мероприятий
+                     │
+              build-dashboard.py ── весь граф ─► раскладка FR (кэш dashboard-layout.csv)
+                     │            └─ каждый регион (FILTER_REGIONS=[r]) ─► сводка + своя раскладка
+                     │  копирует dashboard/{index.html, dashboard.css, dashboard-model.js, dashboard.js}
+                     ▼
+  www/  index.html  dashboard.css  dashboard-model.js  dashboard.js  data.js
+                     │  статические файлы: apache2 или просто file://
+                     ▼
+  браузер: data.js ─► модель (фильтры, кластеры) ─► Canvas (масштаб, сдвиг) + панели
+
+- data.js - один JSON (var KRUZHOK_DATA = {...}) с массивами по полям: мероприятия,
+  команды (вершины полного графа), связи (вес - общие участники, sel - отбор/финал),
+  раскладки, сводки, легенды. Имейлов и хэшей в нём нет.
+- Параметры в build-dashboard.py:
+  - TEAM_NAMES - названия команд (False для публичной копии: в названиях бывают контакты)
+  - REGION_LAYOUTS - сводка и своя раскладка каждого региона
+  - FILTER_REGIONS - собрать дашборд только по этим регионам (пусто - все)
+  - LAYOUT_CACHE - кэш координат (ключи sha256 без названий): та же карта при пересборке,
+    новые команды ставятся рядом с соседями; при неизменном графе раскладка не считается
+  - LAYOUT_GRID - 'nogrid' как в plot_graph(), 'grid' заметно быстрее для 30k+ команд
+- Переключатели дашборда соответствуют параметрам match-teams.py: «1 общий участник»
+  выкл. = FULL_GRAPH = False, «отбор → финал» выкл. = SKIP_SELECTION = True,
+  цвет = COLOR_SCHEME, регион = FILTER_REGIONS. Числа видимого графа совпадают со
+  сводкой match-teams.py при тех же параметрах.
+- www/ и dashboard-layout.csv не коммитятся: в www/ состав команд по полу и регионам.
+- В сводке региона число участников и мероприятий считается по всем данным (так
+  работает read_teams() при FILTER_REGIONS).
