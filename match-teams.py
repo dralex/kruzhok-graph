@@ -34,6 +34,8 @@ COLOR_SCHEME = 'events' # 'events' 'sex' 'reg'
 SAVE_SVG = True
 SAVE_PNG = True
 PICTURE_SIZE = 4000 #4000
+# region graph pictures: (max teams, size), None for the rest
+REGION_PICTURE_SIZES = ((10, 500), (50, 1000), (None, 2000))
 FILTER_TYPE = None #['hackathon'] #['onti'] 
 FILTER_ORIGIN = None #['ВОСТОК'] #, 'Rukami(отбор)', 'Rukami(финал)']
 FILTER_PARTICIPANT = None
@@ -1166,6 +1168,22 @@ def get_reg_color(teaminfo):
     else:
         assert False, 'bad region category {}'.format(cat)
 
+def selection_pair(ti1, ti2):
+    # a selection stage and a final of one event (an ONTI season)
+    o1 = TeamOrigins[ti1[TI_ORIGIN]]
+    o2 = TeamOrigins[ti2[TI_ORIGIN]]
+    if o1['type'] == 'onti' and o2['type'] == 'onti' and o1['season'] == o2['season']:
+        return True
+    if ti1[TI_ORIGIN] == ti2[TI_ORIGIN] and o1['type'] != 'onti' and o1['selections']:
+        events = sorted((ti1[TI_EVENT], ti2[TI_EVENT]))
+        return events[0] in o1['selections'] and events[1] == o1['selections'][events[0]]
+    return False
+
+def region_picture_size(num_teams):
+    for max_teams, size in REGION_PICTURE_SIZES:
+        if max_teams is None or num_teams <= max_teams:
+            return size
+
 def build_graph(teams, teaminfo, emails, regions, event_topics, autoteams):
     team_graph_edges = {}
     matched_emails = {}
@@ -1190,10 +1208,6 @@ def build_graph(teams, teaminfo, emails, regions, event_topics, autoteams):
         t1name = ti1[TI_TEAM_LABEL]
         t1origininfo = TeamOrigins[t1origin]
         t1talentteam = ti1[TI_TALENT_TEAM]
-        if SKIP_SELECTION:
-            t1origintype = t1origininfo['type']
-            t1originselection = t1origininfo['selections']
-            t1originyear = t1origininfo['season']
         if BUILD_GRAPH:
             t1level = t1origininfo['level']
             if COLOR_SCHEME == 'events':
@@ -1246,18 +1260,9 @@ def build_graph(teams, teaminfo, emails, regions, event_topics, autoteams):
                 else:
                     matched_emails[emailshash][1].add(keyhash)
             
-            if SKIP_SELECTION:
-                t2origintype = t2origininfo['type']
-                t2originyear = t2origininfo['season']
-
+            if SKIP_SELECTION and selection_pair(ti1, ti2):
                 # skip connections between selection stages and final stages
-                if t1origintype == 'onti' and t2origintype == 'onti' and t1originyear == t2originyear:
-                    continue
-                
-                if t1origin == t2origin and t1origintype != 'onti' and t1originselection:
-                    check_array = sorted((t1event, t2event))
-                    if check_array[0] in t1originselection and check_array[1] == t1originselection[check_array[0]]:
-                        continue
+                continue
 
             if BUILD_GRAPH and (FULL_GRAPH and common_len > 0 or
                                 not FULL_GRAPH and common_len >= TEAM_SIZE):
@@ -1297,7 +1302,10 @@ def build_graph(teams, teaminfo, emails, regions, event_topics, autoteams):
         debug('teams in graph', len(teamindexes))
         summary['graph'] = (g.vcount(), g.ecount())
 
-        if CALCULATE_CLUSTERS:
+        if CALCULATE_CLUSTERS and g.vcount() == 0:
+            # igraph 0.9 fails on the giant cluster of an empty graph
+            summary['clusters'] = (0, 0, 0, 0)
+        elif CALCULATE_CLUSTERS:
             debug('calculating clusters...')
             # connected_components() replaced clusters() in igraph 0.10
             if hasattr(g, 'connected_components'):
@@ -1734,7 +1742,7 @@ def summary_dist(lines, title, dist):
 def summary_percent(num, total):
     return int(100.0 * float(num) / float(total)) if total > 0 else 0
 
-def print_summary():
+def summary_lines():
     s = summary
     teams = s['teams']
     lines = []
@@ -1821,7 +1829,12 @@ def print_summary():
         lines.append('GitHub у всех участников: {}'.format(s['github'][2]))
         lines.append('Участников с аккаунтом GitHub: {}'.format(s['github'][0]))
 
-    print('\n'.join(lines).rstrip())
+    while lines and lines[-1] == '':
+        lines.pop()
+    return lines
+
+def print_summary():
+    print('\n'.join(summary_lines()))
 
 def plot_graph(g, filenames):
     visual_style = {}
@@ -1838,11 +1851,7 @@ def plot_graph(g, filenames):
         debug('plotting {}...'.format(filename))
         igraph.plot(g, filename, **visual_style)
 
-if __name__ == '__main__':
-
-    init_teams()
-    debug()
-    debug('1. reading teams data...')
+def read_inputs():
     r = read_regions(REGIONS_FILE)
     s = read_sex(SEX_FILE)
     c = read_colors(COLORS_FILE)
@@ -1851,6 +1860,14 @@ if __name__ == '__main__':
     else:
         g = set([])
     a = read_autoteams(AUTOTEAMS_FILE)
+    return r, g, s, c, a
+
+if __name__ == '__main__':
+
+    init_teams()
+    debug()
+    debug('1. reading teams data...')
+    r, g, s, c, a = read_inputs()
     debug()
     
     if ALL_REGIONS:
@@ -1864,12 +1881,7 @@ if __name__ == '__main__':
             debug('reg {}: teams {}'.format(reg, num_t))
             if num_t == 0:
                 continue
-            if num_t <= 10:
-                PICTURE_SIZE = 500
-            elif num_t <= 50:
-                PICTURE_SIZE = 1000
-            else:
-                PICTURE_SIZE = 2000
+            PICTURE_SIZE = region_picture_size(num_t)
             graph, _ = build_graph(t, ti, e, r, et, a)
             if graph.ecount() == 0:
                 continue
