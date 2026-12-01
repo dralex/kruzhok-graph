@@ -12,7 +12,11 @@ import sys
 try:
     import cairo
 except ImportError:
-    import cairocffi as cairo
+    try:
+        import cairocffi as cairo
+    except ImportError:
+        # build-dashboard.py uses the legend data only
+        cairo = None
 
 # ------------------------------------------------------------------------------
 # Global constants
@@ -95,6 +99,7 @@ def load_match_teams():
     spec.loader.exec_module(module)
     return module
 
+# ONTI cells hold origin keys, group rows are [color, [[name, [origins]]]]
 def legend_data(origins, colors):
     columns = {}
     for i, column in enumerate(ONTI_COLUMNS):
@@ -117,7 +122,7 @@ def legend_data(origins, colors):
             if season not in seasons:
                 seasons[season] = {}
             assert col not in seasons[season], 'double legend cell for origin {}'.format(origin)
-            seasons[season][col] = color
+            seasons[season][col] = origin
             if stage == ONTI_FINAL:
                 finals.add(season)
             continue
@@ -129,11 +134,15 @@ def legend_data(origins, colors):
         rows = groups[info['type']]
         for row in rows:
             if row[0] == color:
-                if name not in row[1]:
-                    row[1].append(name)
+                for item in row[1]:
+                    if item[0] == name:
+                        item[1].append(origin)
+                        break
+                else:
+                    row[1].append([name, [origin]])
                 break
         else:
-            rows.append([color, [name]])
+            rows.append([color, [[name, [origin]]]])
     return seasons, finals, groups
 
 # ------------------------------------------------------------------------------
@@ -183,7 +192,7 @@ def draw_rule(ctx, x1, x2, y):
     ctx.line_to(x2, y)
     ctx.stroke()
 
-def draw_onti(ctx, y, seasons, finals):
+def draw_onti(ctx, y, seasons, finals, colors):
     cy = y + ROW_HEIGHT / 2
     draw_text(ctx, 0, cy, ONTI_TITLE, bold=True)
     # column centers
@@ -209,7 +218,8 @@ def draw_onti(ctx, y, seasons, finals):
         cy += ROW_HEIGHT
         draw_text(ctx, 0, cy, season)
         for i in range(len(ONTI_COLUMNS)):
-            draw_marker(ctx, centers[i], cy, seasons[season].get(i))
+            origin = seasons[season].get(i)
+            draw_marker(ctx, centers[i], cy, colors[origin] if origin else None)
         if season not in finals:
             draw_text(ctx, x, cy, ONTI_RUNNING, MUTED_COLOR)
     return cy + ROW_HEIGHT / 2
@@ -224,17 +234,19 @@ def draw_others(ctx, y, groups):
             if i == 0:
                 draw_text(ctx, 0, cy, title, MUTED_COLOR)
             draw_marker(ctx, cx, cy, row[0])
-            draw_text(ctx, cx + MARKER_RADIUS + TEXT_GAP, cy, NAMES_SEPARATOR.join(row[1]))
+            draw_text(ctx, cx + MARKER_RADIUS + TEXT_GAP, cy,
+                      NAMES_SEPARATOR.join(item[0] for item in row[1]))
     return cy + ROW_HEIGHT / 2
 
-def draw_legend(ctx, data):
+def draw_legend(ctx, data, colors):
     seasons, finals, groups = data
-    y = draw_onti(ctx, 0, seasons, finals)
+    y = draw_onti(ctx, 0, seasons, finals, colors)
     draw_others(ctx, y + SECTION_GAP, groups)
 
-def save_legend(data):
+def save_legend(data, colors):
+    assert cairo, 'pycairo or cairocffi is required to draw the legend'
     rec = cairo.RecordingSurface(cairo.CONTENT_COLOR_ALPHA, None)
-    draw_legend(cairo.Context(rec), data)
+    draw_legend(cairo.Context(rec), data, colors)
     x0, y0, w, h = rec.ink_extents()
     width = int(math.ceil(w)) + 2 * MARGIN
     height = int(math.ceil(h)) + 2 * MARGIN
@@ -242,17 +254,18 @@ def save_legend(data):
     svg = cairo.SVGSurface(RESULT_SVG, width, height)
     ctx = cairo.Context(svg)
     ctx.translate(MARGIN - x0, MARGIN - y0)
-    draw_legend(ctx, data)
+    draw_legend(ctx, data, colors)
     svg.finish()
 
     png = cairo.ImageSurface(cairo.FORMAT_ARGB32, width * PNG_SCALE, height * PNG_SCALE)
     ctx = cairo.Context(png)
     ctx.scale(PNG_SCALE, PNG_SCALE)
     ctx.translate(MARGIN - x0, MARGIN - y0)
-    draw_legend(ctx, data)
+    draw_legend(ctx, data, colors)
     png.write_to_png(RESULT_PNG)
     print('saved {} and {} ({}x{})'.format(RESULT_SVG, RESULT_PNG, width, height))
 
 if __name__ == '__main__':
     mt = load_match_teams()
-    save_legend(legend_data(mt.TeamOrigins, mt.read_colors(mt.COLORS_FILE)))
+    colors = mt.read_colors(mt.COLORS_FILE)
+    save_legend(legend_data(mt.TeamOrigins, colors), colors)
