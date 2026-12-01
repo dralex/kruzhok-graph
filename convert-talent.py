@@ -24,6 +24,9 @@ ORZ_ORIGIN = u'Открываем Россию заново'
 NKFP_ORIGIN = u'Национальная киберфизическая платформа'
 AI_ORIGIN = u'AI-ACADEMY'
 SCHOOL_ORIGIN = u'ИТ-класс в Московской школе'
+SPACE_ORIGIN = u'Таланты для космоса'
+TECHGTO_ORIGIN = u'ТехноГТО'
+RSV_ORIGIN = u'Россия — страна возможностей'
 
 EXPORT_NAMES = {
     PB_ORIGIN: 'talent-pb',
@@ -38,7 +41,10 @@ EXPORT_NAMES = {
     ORZ_ORIGIN: 'talent-orz',
     NKFP_ORIGIN: 'talent-nkfp',
     AI_ORIGIN: 'talent-ai',
-    SCHOOL_ORIGIN: 'talent-school'
+    SCHOOL_ORIGIN: 'talent-school',
+    SPACE_ORIGIN: 'talent-space',
+    TECHGTO_ORIGIN: 'talent-techgto',
+    RSV_ORIGIN: 'talent-rsv'
 }
 
 DEBUG = True
@@ -74,7 +80,12 @@ for row in reader:
 
     teamid = int(row[0])
     teamname = row[1]
-    byassignment = int(row[2])
+    if row[2] == 'true':
+        byassignment = 1
+    elif row[2] == 'false':
+        byassignment = 0
+    else:
+        byassignment = int(row[2])
     if byassignment:
         export_autoteams.add(teamid)
     eventname = row[3]
@@ -135,10 +146,15 @@ for row in reader:
             export_name = EXPORT_NAMES[eventorigin] + '-teams-stud-' + season
         elif eventname == 'Национальная технологическая олимпиада 2023/2024':
             continue
+        elif eventname == 'Национальная технологическая олимпиада 2026/2027':
+            continue
         else:
             assert False, 'Bad event ONTI event name "{}"'.format(eventname)
-    elif eventorigin == AK_ORIGIN and eventname == u'Всероссийский конкурс open source проектов школьников и студентов, направление “Контрибьюторы”':
-        continue
+    elif eventorigin == AK_ORIGIN:
+        if eventname == u'Всероссийский конкурс open source проектов школьников и студентов, направление “Контрибьюторы”':
+            continue
+        elif eventname == u'Олимпиада "ПолитехОлимп"':
+            continue
     elif eventorigin == '':
         continue
     elif eventorigin in EXPORT_NAMES:

@@ -13,6 +13,7 @@ REGIONS = (
     'olddata/regions-6.csv',
     'olddata/regions-7.csv',
     'olddata/regions-8.csv',
+    'olddata/regions-9.csv'
 )
 
 REGION_CODES = 'olddata/region-codes.csv'
