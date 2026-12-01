@@ -495,6 +495,12 @@ TeamOrigins = {
     },
 }
 
+# events exported under several origins: the origin to count them in
+EventOrigins = {
+    'Настоящее будущее. Русская электроника': 'ВОСТОК',
+    'Олимпиада "ПолитехОлимп"': 'ПБ'
+}
+
 def CONVERT_ORIGIN_NAME(origin):
     if origin.find('ОНТИ') == 0:
         return 'ОНТИ'
@@ -534,6 +540,10 @@ def read_dates(fname):
     reader = csv.reader(open(fname, encoding="utf-8"), delimiter=':')
     for row in reader:
         if len(row) == 2:
+            if row[1].find('-') == 4:
+                # ISO date-time of the Talent export
+                d[row[0]] = datetime.date.fromisoformat(row[1][0:10])
+                continue
             datestr = row[1].split('.')
             year = int(datestr[2])
             month = int(datestr[1])
@@ -703,6 +713,8 @@ def read_teams(regions, githubs, sex, colors):
 
     for p in participants:
         email, origin, event, team, team_talent_id = p
+        if EventOrigins.get(event, origin) != origin:
+            continue
 
         origininfo = TeamOrigins[origin]
         if origin.find('Rukami') == 0 and len(event) == 0:
