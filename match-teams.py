@@ -173,6 +173,57 @@ TeamOrigins = {
         'selections': None,
         'limit': None
     },
+    'AI-ACADEMY': {
+        'active': True,
+        'type': 'hackathon',
+        'season': None,
+        'teams': join(DATADIR, 'talent-ai-teams-hash.csv'),
+        'level': 1,
+        'dates': join(DATADIR, 'talent-ai-dates.csv'),
+        'selections': None,
+        'limit': None
+    },
+    'ИТ-КЛАСС': {
+        'active': True,
+        'type': 'hackathon',
+        'season': None,
+        'teams': join(DATADIR, 'talent-school-teams-hash.csv'),
+        'level': 1,
+        'dates': join(DATADIR, 'talent-school-dates.csv'),
+        'selections': None,
+        'limit': None
+    },
+    'КОСМОС': {
+        'active': True,
+        'type': 'contest',
+        'season': None,
+        'teams': join(DATADIR, 'talent-space-teams-hash.csv'),
+        'level': 1,
+        'dates': join(DATADIR, 'talent-space-dates.csv'),
+        'selections': None,
+        'limit': None
+    },
+    'ТЕХНОГТО': {
+        'active': True,
+        'type': 'contest',
+        'season': None,
+        'teams': join(DATADIR, 'talent-techgto-teams-hash.csv'),
+        'level': 1,
+        'dates': join(DATADIR, 'talent-techgto-dates.csv'),
+        'selections': None,
+        'limit': None
+    },
+    # its only event is counted in ПБ (see EventOrigins)
+    'РСВ': {
+        'active': False,
+        'type': 'contest',
+        'season': None,
+        'teams': join(DATADIR, 'talent-rsv-teams-hash.csv'),
+        'level': 1,
+        'dates': join(DATADIR, 'talent-rsv-dates.csv'),
+        'selections': None,
+        'limit': None
+    },
     'Rukami(отбор)': {
         'active': True,
         'type': 'projects',
@@ -491,6 +542,76 @@ TeamOrigins = {
         'level': 1,
         'dates': datetime.date(2025, 4, 1),
         'selections': 'ОНТИ-СТУД-2024/25',
+        'limit': 6
+    },
+    'ОНТИ-2025/26(2)': {
+        'active': True,
+        'type': 'onti',
+        'season': 2025,
+        'teams': join(DATADIR, 'talent-onti-teams-2526-hash.csv'),
+        'level': 1,
+        'dates': datetime.date(2025, 11, 1),
+        'selections': None,
+        'limit': 6
+    },
+    'ОНТИ-СТУД-2025/26': {
+        'active': True,
+        'type': 'onti',
+        'season': 2025,
+        'teams': join(DATADIR, 'talent-onti-teams-stud-2526-hash.csv'),
+        'level': 1,
+        'dates': datetime.date(2025, 10, 1),
+        'selections': None,
+        'limit': 6
+    },
+    'ОНТИ-ДЖУН-2025/26(Ф)': {
+        'active': True,
+        'type': 'onti',
+        'season': 2025,
+        'teams': join(DATADIR, 'talent-onti-teams-jun-2526-f-hash.csv'),
+        'level': 1,
+        'dates': datetime.date(2025, 12, 20),
+        'selections': None,
+        'limit': 6
+    },
+    'ОНТИ-2025/26(Ф)': {
+        'active': True,
+        'type': 'onti',
+        'season': 2025,
+        'teams': join(DATADIR, 'talent-onti-teams-2526-f-hash.csv'),
+        'level': 1,
+        'dates': datetime.date(2026, 3, 1),
+        'selections': 'ОНТИ-2025/26(2)',
+        'limit': 6
+    },
+    'ОНТИ-СТУД-2025/26(Ф)': {
+        'active': True,
+        'type': 'onti',
+        'season': 2025,
+        'teams': join(DATADIR, 'talent-onti-teams-stud-2526-f-hash.csv'),
+        'level': 1,
+        'dates': datetime.date(2026, 4, 1),
+        'selections': 'ОНТИ-СТУД-2025/26',
+        'limit': 6
+    },
+    'ОНТИ-2026/27(2)': {
+        'active': True,
+        'type': 'onti',
+        'season': 2026,
+        'teams': join(DATADIR, 'talent-onti-teams-2627-hash.csv'),
+        'level': 1,
+        'dates': datetime.date(2026, 11, 1),
+        'selections': None,
+        'limit': 6
+    },
+    'ОНТИ-СТУД-2026/27': {
+        'active': True,
+        'type': 'onti',
+        'season': 2026,
+        'teams': join(DATADIR, 'talent-onti-teams-stud-2627-hash.csv'),
+        'level': 1,
+        'dates': datetime.date(2026, 10, 1),
+        'selections': None,
         'limit': 6
     },
 }
