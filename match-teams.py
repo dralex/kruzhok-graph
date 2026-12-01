@@ -1122,15 +1122,15 @@ def read_teams(regions, githubs, sex, colors):
 # Graph construction
 # ------------------------------------------------------------------------------
 
+def team_date(ti):
+    origininfo = TeamOrigins[ti[TI_ORIGIN]]
+    if isinstance(origininfo['dates'], datetime.date):
+        return origininfo['dates']
+    return origininfo['dates'][ti[TI_EVENT]]
+
 def early_team(t1, t2, teaminfo):
-    ti1 = teaminfo[t1]
-    ti2 = teaminfo[t2]
-    t1origin, t1event = ti1[0:2]
-    t2origin, t2event = ti2[0:2]
-    t1origininfo = TeamOrigins[t1origin]
-    t2origininfo = TeamOrigins[t2origin]
-    t1date = t1origininfo['dates'] if isinstance(t1origininfo['dates'], datetime.date) else t1origininfo['dates'][t1event] 
-    t2date = t2origininfo['dates'] if isinstance(t2origininfo['dates'], datetime.date) else t2origininfo['dates'][t2event]
+    t1date = team_date(teaminfo[t1])
+    t2date = team_date(teaminfo[t2])
     if t1date <= t2date:
         return t1
     else:
@@ -1417,7 +1417,8 @@ def build_graph(teams, teaminfo, emails, regions, event_topics, autoteams):
         onti_full_seasons = set([])
         final_re = re.compile(r'ОНТИ.*\(Ф\)')
         final_2021 = False
-        for t in teams_to_print:
+        # date order: the autoteam check below takes the first team of a season
+        for t in sorted(teams_to_print, key=lambda t: (team_date(teaminfo[t]), teaminfo[t][0:3])):
             ti = teaminfo[t]
             origin = ti[TI_ORIGIN]
             if origin.find('ОНТИ') == 0:
