@@ -1154,25 +1154,17 @@ def get_sex_color(teaminfo):
     sex_color_cache[key] = color
     return color
 
-# reg_color_cache = {}
 def get_reg_color(teaminfo):
-    num = teaminfo[TI_REGIONS]
-    if num == 0:
+    # region category of read_teams(): 0 none, 1 partial, 2 same, 3 different
+    cat = teaminfo[TI_REGIONS]
+    if cat <= 1:
         return 'grey'
-    elif num == 1:
+    elif cat == 2:
         return '#7a16ff'
-    elif num >= 2:
+    elif cat == 3:
         return '#3badff'
     else:
-        assert False
-        # if num in reg_color_cache:
-        #     return reg_color_cache[num]
-        # if num > 6:
-        #     num = 6
-        # green = 255.0 * (1.0 - float(num - 1) / 5.0)
-        # blue = 255.0 * float(num - 1) / 5.0
-        # color = "#{:02x}{:02x}{:02x}".format(0, int(green), int(blue))
-        # reg_color_cache[num] = color
+        assert False, 'bad region category {}'.format(cat)
 
 def build_graph(teams, teaminfo, emails, regions, event_topics, autoteams):
     team_graph_edges = {}
