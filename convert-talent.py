@@ -47,10 +47,17 @@ EXPORT_NAMES = {
     RSV_ORIGIN: 'talent-rsv'
 }
 
+# events exported under several origins
+EVENT_ORIGINS = {
+    u'Настоящее будущее. Русская электроника': VOSTOK_ORIGIN,
+    u'Олимпиада "ПолитехОлимп"': PB_ORIGIN
+}
+
 DEBUG = True
 
 email_doubles = {}
 export_data = {}
+export_rows = set([])
 export_events = {}
 export_autoteams = set([])
 
@@ -110,8 +117,6 @@ for row in reader:
         if (eventname.find(u'Практики будущего') >= 0 or
             eventname.find(u'Конференция научно-исследовательских проектов Всероссийского атласа почвенных микроорганизмов') == 0):
             eventorigin = PB_ORIGIN
-        elif eventname == u'Настоящее будущее. Русская электроника':
-            eventorigin = VOSTOK_ORIGIN
 
     if eventorigin == ONTI_ORIGIN_OLD:
         eventorigin = ONTI_ORIGIN
@@ -123,6 +128,7 @@ for row in reader:
         eventorigin = OPENSOURCE_ORIGIN
     if eventorigin == u'Конкурс open source проектов':
         eventorigin = OPENSOURCE_ORIGIN
+    eventorigin = EVENT_ORIGINS.get(eventname, eventorigin)
 
     if eventorigin == ONTI_ORIGIN:
         season_year = int(eventname[eventname.find('20')+2:eventname.find('20')+4])
@@ -150,11 +156,8 @@ for row in reader:
             continue
         else:
             assert False, 'Bad event ONTI event name "{}"'.format(eventname)
-    elif eventorigin == AK_ORIGIN:
-        if eventname == u'Всероссийский конкурс open source проектов школьников и студентов, направление “Контрибьюторы”':
-            continue
-        elif eventname == u'Олимпиада "ПолитехОлимп"':
-            continue
+    elif eventorigin == AK_ORIGIN and eventname == u'Всероссийский конкурс open source проектов школьников и студентов, направление “Контрибьюторы”':
+        continue
     elif eventorigin == '':
         continue
     elif eventorigin in EXPORT_NAMES:
@@ -174,6 +177,10 @@ for row in reader:
     else:
         assert False, 'Bad origin "{}" for "{}"'.format(eventorigin, eventname)
 
+    export_row = (export_name,email,eventname,teamname,teamid)
+    if export_row in export_rows:
+        continue
+    export_rows.add(export_row)
     if export_name not in export_data:
         export_data[export_name] = []
     export_data[export_name].append((email,eventname,teamname,teamid))
