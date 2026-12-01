@@ -331,7 +331,7 @@ TeamOrigins = {
         'teams': join(DATADIR, 'talent-onti-teams-2021-f-hash.csv'),
         'level': 1,
         'dates': datetime.date(2021, 3, 1),
-        'selections': 'ОНТИ-2020/21',
+        'selections': 'ОНТИ-2020/21(2)',
         'limit': 6
     },
     'ОНТИ-СТУД-2020/21': {
@@ -370,7 +370,7 @@ TeamOrigins = {
         'season': 2021,
         'teams': join(DATADIR, 'talent-onti-teams-2122-f-hash.csv'),
         'level': 1,
-        'dates': datetime.date(2021, 11, 15),
+        'dates': datetime.date(2022, 3, 1),
         'selections': 'ОНТИ-2021/22(2)',
         'limit': 6
     },
@@ -411,7 +411,7 @@ TeamOrigins = {
         'teams': join(DATADIR, 'talent-onti-teams-2223-f-hash.csv'),
         'level': 1,
         'dates': datetime.date(2023, 3, 1),
-        'selections': None,
+        'selections': 'ОНТИ-2022/23(2)',
         'limit': 6
     },
     'ОНТИ-СТУД-2022/23': {
