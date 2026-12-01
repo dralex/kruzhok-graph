@@ -28,7 +28,8 @@ PLOT_LABELS = False
 LABELS_COLOR = '#00000088'
 EDGES_COLOR = '#00000088'
 USE_TOPICS = False
-SAVE_CSV = True
+SAVE_CSV = False
+PRINT_SUMMARY = True
 COLOR_SCHEME = 'events' # 'events' 'sex' 'reg'
 SAVE_SVG = True
 SAVE_PNG = True
@@ -1103,6 +1104,17 @@ def read_teams(regions, githubs, sex, colors):
                 gh_all += 1
         debug('github present teams:', gh_once)
         debug('github whole teams:', gh_all)
+        summary['github'] = (has_github, gh_once, gh_all)
+
+    summary['students'] = len(emails)
+    summary['female'] = female
+    summary['have_sex'] = have_sex
+    summary['with_regions'] = has_regions
+    summary['events'] = sum_events
+    summary['teams'] = len(teams)
+    summary['types'] = (teams_onti, teams_pb, teams_rest)
+    summary['sizes'] = (teamsizes, teamsizes_onti, teamsizes_pb, teamsizes_rest)
+    summary['regions'] = (regions_same, regions_diff, regions_part, regions_none)
 
     return teams, teaminfo, emails, event_topics
 
@@ -1302,6 +1314,7 @@ def build_graph(teams, teaminfo, emails, regions, event_topics, autoteams):
         debug()
         debug('graph size: v {} e {}'.format(g.vcount(), g.ecount()))            
         debug('teams in graph', len(teamindexes))
+        summary['graph'] = (g.vcount(), g.ecount())
 
         if CALCULATE_CLUSTERS:
             debug('calculating clusters...')
@@ -1318,6 +1331,7 @@ def build_graph(teams, teaminfo, emails, regions, event_topics, autoteams):
                         giant_students.add(e)
         
             debug('the giant cluster students:', len(giant_students))
+            summary['clusters'] = (len(c), giant.vcount(), giant.ecount(), len(giant_students))
 
     # counters
     matches = {}
@@ -1325,6 +1339,8 @@ def build_graph(teams, teaminfo, emails, regions, event_topics, autoteams):
     matches_pb = {}
     matches_onti_plus_pb = {}
     matches_pb_plus_onti = {}
+    matches_3_in_4 = {}
+    matches_3_in_4_regs = {}
     paths = {}
     paths_onti = {}
 
@@ -1460,6 +1476,9 @@ def build_graph(teams, teaminfo, emails, regions, event_topics, autoteams):
                 events_5plus.append((m_emails, teams_to_print))
 
         if target_num >= 4 and num >= 3:
+            if num not in matches_3_in_4:
+                matches_3_in_4[num] = 0
+            matches_3_in_4[num] += 1
             diff_regs = set([])
             for eml in m_emails:
                 eml2 = emails[eml]
@@ -1468,6 +1487,9 @@ def build_graph(teams, teaminfo, emails, regions, event_topics, autoteams):
                     diff_regs.add(reg)
             if len(diff_regs) >= 2:
                 events_3_in_4.append((m_emails, teams_to_print))
+                if num not in matches_3_in_4_regs:
+                    matches_3_in_4_regs[num] = 0
+                matches_3_in_4_regs[num] += 1
 
         # NTI+PB
         start_ti = teaminfo[start_team]
@@ -1581,7 +1603,7 @@ def build_graph(teams, teaminfo, emails, regions, event_topics, autoteams):
             teams_csv_data.append(data)
 
     debug()
-    debug('matches teams:', len(csv_data))
+    debug('matches teams:', len(matched_emails))
     debug('matches team size:')
     for num in sorted(matches.keys(), reverse=True):
         debug('{}: {}'.format(num, matches[num]))
@@ -1621,6 +1643,25 @@ def build_graph(teams, teaminfo, emails, regions, event_topics, autoteams):
     debug('matches 2+ events of 3 teams: {}'.format(len(matches3)))
     debug('matches 2+ events of 4 teams: {}'.format(len(matches4)))
     debug('matches 2+ events of 5+ teams: {}'.format(len(matches5plus)))
+
+    summary['matches'] = len(matched_emails)
+    summary['mixed_paths'] = mixed_paths
+    summary['onti_only'] = onti_only
+    summary['pb_only'] = pb_only
+    summary['onti_plus_pb'] = len(onti_plus_pb)
+    summary['pb_plus_onti'] = len(pb_plus_onti)
+    summary['double_onti'] = len(double_onti)
+    summary['formal_final'] = len(formal_final)
+    summary['events_34'] = len(events_34)
+    summary['events_5plus'] = len(events_5plus)
+    summary['matches_sizes'] = matches
+    summary['matches_events'] = paths_onti
+    summary['matches_onti'] = matches_onti
+    summary['matches_pb'] = matches_pb
+    summary['matches_onti_plus_pb'] = matches_onti_plus_pb
+    summary['matches_pb_plus_onti'] = matches_pb_plus_onti
+    summary['matches_3_in_4'] = matches_3_in_4
+    summary['matches_3_in_4_regs'] = matches_3_in_4_regs
 
     sets_to_export = {
         1: events_3_in_4
@@ -1682,6 +1723,99 @@ def build_graph(teams, teaminfo, emails, regions, event_topics, autoteams):
     data['results'] = data_to_export
     data['teams'] = nontalent_teams_to_export
     return g, data
+
+# ------------------------------------------------------------------------------
+# Summary
+# ------------------------------------------------------------------------------
+
+# the statistics collected by read_teams() and build_graph()
+summary = {}
+
+def summary_dist(lines, title, dist):
+    lines.append(title)
+    if len(dist) == 0:
+        lines.append('нет')
+    for num in sorted(dist.keys(), reverse=True):
+        lines.append('{}: {}'.format(num, dist[num]))
+    lines.append('')
+
+def summary_percent(num, total):
+    return int(100.0 * float(num) / float(total)) if total > 0 else 0
+
+def print_summary():
+    s = summary
+    teams = s['teams']
+    lines = []
+    lines.append('Всего участников команд: {}'.format(s['students']))
+    if s['have_sex'] > 0:
+        female = 100.0 * s['female'] / s['have_sex']
+        lines.append('Юноши: {:.1f}% Девушки: {:.1f}%'.format(100.0 - female, female))
+    lines.append('Всего команд (2+ участников): {}'.format(teams))
+    lines.append('Всего мероприятий: {}'.format(s['events']))
+    lines.append('Участников с известным регионом: {}'.format(s['with_regions']))
+    if 'github' in s:
+        lines.append('Участников с аккаунтом GitHub: {}'.format(s['github'][0]))
+    lines.append('')
+
+    lines.append('Распределение команд по группам мероприятий:')
+    lines.append('НТО: {}'.format(s['types'][0]))
+    lines.append('Практики будущего: {}'.format(s['types'][1]))
+    lines.append('Другие мероприятия: {}'.format(s['types'][2]))
+    lines.append('')
+
+    sizes, sizes_onti, sizes_pb, sizes_rest = s['sizes']
+    summary_dist(lines, 'Распределения команд по числу участников:', sizes)
+    summary_dist(lines, 'Распределение команд НТО по числу участников:', sizes_onti)
+    summary_dist(lines, 'Распределение команд Практик будущего по числу участников:', sizes_pb)
+    summary_dist(lines, 'Распределение команд других мероприятий по числу участников:', sizes_rest)
+
+    lines.append('Команды по регионам участников:')
+    for title, num in zip(('из одного региона', 'из разных регионов',
+                           'с неполными данными о регионах', 'без данных о регионах'),
+                          s['regions']):
+        lines.append('- {}: {} ({}%)'.format(title, num, summary_percent(num, teams)))
+    if 'github' in s:
+        lines.append('Команд с GitHub хотя бы у одного участника: {}'.format(s['github'][1]))
+        lines.append('Команд с GitHub у всех участников: {}'.format(s['github'][2]))
+    lines.append('')
+
+    lines.append('Команд в графе (сочетаний 2+, которые имеют пересечения по командам): {}'.format(s['matches']))
+    if 'graph' in s:
+        lines.append('Вершин в построенном графе: {}, ребер: {}'.format(*s['graph']))
+    if 'clusters' in s:
+        lines.append('Связных подграфов: {}, крупнейший: {} вершин, {} ребер, {} участников'.format(*s['clusters']))
+    lines.append('')
+
+    lines.append('Сочетаний 2+ человека, которые:')
+    lines.append('- участвовали в ОНТИ/НТО и чем-то еще: {}'.format(s['mixed_paths']))
+    lines.append('- участвовали только в ОНТИ/НТО (переход между профилями, отбор-финал): {}'.format(s['onti_only']))
+    lines.append('- участвовали вместе в 3-4 мероприятиях: {}'.format(s['events_34']))
+    lines.append('- участвовали вместе в 5 и более мероприятиях: {}'.format(s['events_5plus']))
+    lines.append('- участвовали только в Практиках будущего: {}'.format(s['pb_only']))
+    lines.append('- участвовали в ОНТИ/НТО и Практиках будущего, начав с ОНТИ/НТО: {}'.format(s['onti_plus_pb']))
+    lines.append('- участвовали в ОНТИ/НТО и Практиках будущего, начав не с ОНТИ/НТО: {}'.format(s['pb_plus_onti']))
+    lines.append('- дошли вместе до финалов ОНТИ/НТО в двух и более сезонах: {}'.format(s['double_onti']))
+    lines.append('- дошли до финала ОНТИ/НТО в автоматически сформированной команде: {}'.format(s['formal_final']))
+    lines.append('')
+
+    summary_dist(lines, 'Сочетаний по числу человек [человек: команд]:', s['matches_sizes'])
+    summary_dist(lines, 'Сочетаний по числу мероприятий [мероприятий: команд]:', s['matches_events'])
+
+    lines.append('Сочетаний из 2+ человек, прошедших вместе 3 и более мероприятий:')
+    lines.append('')
+    summary_dist(lines, 'только в ОНТИ/НТО [человек: команд]:', s['matches_onti'])
+    summary_dist(lines, 'только в Практиках будущего [человек: команд]:', s['matches_pb'])
+    summary_dist(lines, 'в ОНТИ/НТО и Практиках будущего, начав с ОНТИ/НТО [человек: команд]:',
+                 s['matches_onti_plus_pb'])
+    summary_dist(lines, 'в ОНТИ/НТО и Практиках будущего, начав не с ОНТИ/НТО [человек: команд]:',
+                 s['matches_pb_plus_onti'])
+
+    summary_dist(lines, 'Сочетаний из 3+ человек, прошедших вместе 4 и более мероприятий [человек: команд]:',
+                 s['matches_3_in_4'])
+    summary_dist(lines, 'из них с участниками из 2+ регионов [человек: команд]:',
+                 s['matches_3_in_4_regs'])
+
+    print('\n'.join(lines).rstrip())
 
 def plot_graph(g, filenames):
     visual_style = {}
@@ -1745,6 +1879,9 @@ if __name__ == '__main__':
         t, ti, e, et = read_teams(r, g, s, c)
         debug('2. building team graph...')
         graph, data = build_graph(t, ti, e, r, et, a)
+        if PRINT_SUMMARY:
+            debug()
+            print_summary()
         debug()
         debug('3. saving results...')
         if SAVE_CSV:
