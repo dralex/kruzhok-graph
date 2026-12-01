@@ -19,8 +19,8 @@ import random
 DEBUG = True
 TEAM_SIZE = 2
 USE_GITHUB = True
-BUILD_GRAPH = False
-CALCULATE_CLUSTERS = False
+BUILD_GRAPH = True
+CALCULATE_CLUSTERS = True
 PLOT_GRAPH = False
 FULL_GRAPH = True
 SKIP_SELECTION = False
@@ -1307,7 +1307,7 @@ def build_graph(teams, teaminfo, emails, regions, event_topics, autoteams):
 
         if CALCULATE_CLUSTERS:
             debug('calculating clusters...')
-            c = g.clusters(igraph.WEAK)
+            c = g.connected_components(mode='weak')
             debug('clusters:', len(c))
             giant = c.giant()
             debug('the giant cluster: v {} e {}'.format(giant.vcount(), giant.ecount()))
@@ -1328,6 +1328,7 @@ def build_graph(teams, teaminfo, emails, regions, event_topics, autoteams):
     matches_pb = {}
     matches_onti_plus_pb = {}
     matches_pb_plus_onti = {}
+    matches_3plus = {}
     matches_3_in_4 = {}
     matches_3_in_4_regs = {}
     paths = {}
@@ -1465,6 +1466,10 @@ def build_graph(teams, teaminfo, emails, regions, event_topics, autoteams):
             elif target_num >= 5:
                 events_5plus.append((m_emails, teams_to_print))
 
+        if target_num >= 3:
+            if num not in matches_3plus:
+                matches_3plus[num] = 0
+            matches_3plus[num] += 1
         if target_num >= 4 and num >= 3:
             if num not in matches_3_in_4:
                 matches_3_in_4[num] = 0
@@ -1650,6 +1655,7 @@ def build_graph(teams, teaminfo, emails, regions, event_topics, autoteams):
     summary['matches_pb'] = matches_pb
     summary['matches_onti_plus_pb'] = matches_onti_plus_pb
     summary['matches_pb_plus_onti'] = matches_pb_plus_onti
+    summary['matches_3plus'] = matches_3plus
     summary['matches_3_in_4'] = matches_3_in_4
     summary['matches_3_in_4_regs'] = matches_3_in_4_regs
 
@@ -1739,12 +1745,11 @@ def print_summary():
     lines.append('Всего участников команд: {}'.format(s['students']))
     if s['have_sex'] > 0:
         female = 100.0 * s['female'] / s['have_sex']
-        lines.append('Юноши: {:.1f}% Девушки: {:.1f}%'.format(100.0 - female, female))
+        lines.append('Юноши: {} ({:.1f}%) Девушки: {} ({:.1f}%)'.format(
+            s['have_sex'] - s['female'], 100.0 - female, s['female'], female))
+    lines.append('Пол не определен: {}'.format(s['students'] - s['have_sex']))
     lines.append('Всего команд (2+ участников): {}'.format(teams))
     lines.append('Всего мероприятий: {}'.format(s['events']))
-    lines.append('Участников с известным регионом: {}'.format(s['with_regions']))
-    if 'github' in s:
-        lines.append('Участников с аккаунтом GitHub: {}'.format(s['github'][0]))
     lines.append('')
 
     lines.append('Распределение команд по группам мероприятий:')
@@ -1754,26 +1759,28 @@ def print_summary():
     lines.append('')
 
     sizes, sizes_onti, sizes_pb, sizes_rest = s['sizes']
-    summary_dist(lines, 'Распределения команд по числу участников:', sizes)
-    summary_dist(lines, 'Распределение команд НТО по числу участников:', sizes_onti)
-    summary_dist(lines, 'Распределение команд Практик будущего по числу участников:', sizes_pb)
-    summary_dist(lines, 'Распределение команд других мероприятий по числу участников:', sizes_rest)
-
-    lines.append('Команды по регионам участников:')
-    for title, num in zip(('из одного региона', 'из разных регионов',
-                           'с неполными данными о регионах', 'без данных о регионах'),
-                          s['regions']):
-        lines.append('- {}: {} ({}%)'.format(title, num, summary_percent(num, teams)))
-    if 'github' in s:
-        lines.append('Команд с GitHub хотя бы у одного участника: {}'.format(s['github'][1]))
-        lines.append('Команд с GitHub у всех участников: {}'.format(s['github'][2]))
-    lines.append('')
+    summary_dist(lines, 'Распределения команд по числу участников [человек: команд]:', sizes)
+    summary_dist(lines, 'Распределение команд НТО по числу участников [человек: команд]:', sizes_onti)
+    summary_dist(lines, 'Распределение команд Практик будущего по числу участников [человек: команд]:',
+                 sizes_pb)
+    summary_dist(lines, 'Распределение команд других мероприятий по числу участников [человек: команд]:',
+                 sizes_rest)
 
     lines.append('Команд в графе (сочетаний 2+, которые имеют пересечения по командам): {}'.format(s['matches']))
+    lines.append('Граф:')
     if 'graph' in s:
-        lines.append('Вершин в построенном графе: {}, ребер: {}'.format(*s['graph']))
+        lines.append('Вершины (команды): {}'.format(s['graph'][0]))
+        lines.append('Ребра (переходы между командами): {}'.format(s['graph'][1]))
+    else:
+        lines.append('не строился (BUILD_GRAPH = False)')
     if 'clusters' in s:
-        lines.append('Связных подграфов: {}, крупнейший: {} вершин, {} ребер, {} участников'.format(*s['clusters']))
+        lines.append('Кластеры: {}'.format(s['clusters'][0]))
+        lines.append('Центральный кластер:')
+        lines.append('вершины: {}'.format(s['clusters'][1]))
+        lines.append('переходы: {}'.format(s['clusters'][2]))
+        lines.append('Участников в центральном кластере: {}'.format(s['clusters'][3]))
+    elif 'graph' in s:
+        lines.append('Кластеры: не считались (CALCULATE_CLUSTERS = False)')
     lines.append('')
 
     lines.append('Сочетаний 2+ человека, которые:')
@@ -1791,8 +1798,8 @@ def print_summary():
     summary_dist(lines, 'Сочетаний по числу человек [человек: команд]:', s['matches_sizes'])
     summary_dist(lines, 'Сочетаний по числу мероприятий [мероприятий: команд]:', s['matches_events'])
 
-    lines.append('Сочетаний из 2+ человек, прошедших вместе 3 и более мероприятий:')
-    lines.append('')
+    summary_dist(lines, 'Сочетаний из 2+ человек, прошедших вместе 3 и более мероприятий [человек: команд]:',
+                 s['matches_3plus'])
     summary_dist(lines, 'только в ОНТИ/НТО [человек: команд]:', s['matches_onti'])
     summary_dist(lines, 'только в Практиках будущего [человек: команд]:', s['matches_pb'])
     summary_dist(lines, 'в ОНТИ/НТО и Практиках будущего, начав с ОНТИ/НТО [человек: команд]:',
@@ -1804,6 +1811,19 @@ def print_summary():
                  s['matches_3_in_4'])
     summary_dist(lines, 'из них с участниками из 2+ регионов [человек: команд]:',
                  s['matches_3_in_4_regs'])
+
+    for title, num in zip(('Команды из одного региона', 'Команды из разных регионов',
+                           'Команды с неполными данными о регионах', 'Команды без данных о регионах'),
+                          s['regions']):
+        lines.append('{}: {} ({}%)'.format(title, num, summary_percent(num, teams)))
+    lines.append('Участников с известным регионом: {}'.format(s['with_regions']))
+    lines.append('')
+
+    if 'github' in s:
+        lines.append('Команды в GitHub:')
+        lines.append('GitHub у одного из участников: {}'.format(s['github'][1]))
+        lines.append('GitHub у всех участников: {}'.format(s['github'][2]))
+        lines.append('Участников с аккаунтом GitHub: {}'.format(s['github'][0]))
 
     print('\n'.join(lines).rstrip())
 
