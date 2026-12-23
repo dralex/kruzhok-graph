@@ -17,7 +17,7 @@
   var EDGE_ALPHA = 0x88 / 0xff;
   var LABEL_COLOR = 'rgba(0, 0, 0, ' + EDGE_ALPHA + ')';  // LABELS_COLOR #00000088
   var OUTLINE_COLOR = '#000000';
-  var SELECT_COLOR = '#257de0';
+  var SELECT_COLOR = '#7a16ff';
   var BACKGROUND = '#ffffff';
 
   var MIN_RADIUS_PX = 1;
@@ -25,7 +25,7 @@
   var OUTLINE_MIN_RADIUS_PX = 3;
   var LABEL_MIN_RADIUS_PX = 8;
   var LABEL_MAX = 1500;
-  var LABEL_FONT = '11px system-ui, sans-serif';
+  var LABEL_FONT = '11px Inter, system-ui, sans-serif';
   var ARROW_MIN_LENGTH_PX = 48;
   var ARROW_SIZE_PX = 7;
   var ARROW_MAX = 3000;
@@ -1432,5 +1432,9 @@
     new ResizeObserver(resize).observe(el('map'));
   } else {
     window.addEventListener('resize', resize);
+  }
+  if (document.fonts) {
+    // the names drawn before the font was loaded
+    document.fonts.ready.then(function () { requestFrame(true); });
   }
 })();

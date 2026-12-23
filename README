@@ -83,9 +83,9 @@ PROFIT!
                      │            ├─ каждый регион (FILTER_REGIONS=[r]) ─► сводка + своя раскладка
                      │            └─ dashboard/translations-en.csv ─► тексты {ru, en}
                      │  копирует dashboard/{index.html, dashboard.css, dashboard-i18n.js,
-                     │                      dashboard-model.js, dashboard.js}
+                     │                      dashboard-model.js, dashboard.js, fonts/}
                      ▼
-  www/  index.html  dashboard.css  dashboard-i18n.js  dashboard-model.js  dashboard.js  data.js
+  www/  index.html  dashboard.css  dashboard-i18n.js  dashboard-model.js  dashboard.js  data.js  fonts/
                      │  статические файлы: apache2 или просто file://
                      ▼
   браузер: data.js ─► модель (фильтры, кластеры) ─► Canvas (масштаб, сдвиг) + панели
@@ -111,6 +111,9 @@ PROFIT!
     названия мероприятия сборка падает, регион без перевода - предупреждение и русское название;
   - подписи страницы - dashboard/dashboard-i18n.js.
   Названия мероприятий и команд из Таланта не переводятся.
+- Оформление - по сайту talent.kruzhok.org/map: цвета, радиусы и шрифты заданы переменными в
+  начале dashboard/dashboard.css. Шрифты (Blogger Sans, Inter) лежат в dashboard/fonts, лицензии
+  в LICENSE.txt. Цвета мероприятий берутся из match-teams.py и от оформления не зависят.
 - www/ и dashboard-layout.csv не коммитятся: в www/ состав команд по полу и регионам.
 - В сводке региона число участников и мероприятий считается по всем данным (так
   работает read_teams() при FILTER_REGIONS).

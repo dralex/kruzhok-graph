@@ -27,7 +27,8 @@ FILTER_REGIONS = []      # build from these regions only (empty: all)
 MAKE_LEGEND = 'make-legend.py'
 SOURCE_DIR = 'dashboard'
 SOURCE_FILES = ('index.html', 'dashboard.css', 'dashboard-i18n.js', 'dashboard-model.js',
-                'dashboard.js')
+                'dashboard.js', 'fonts/BloggerSans-Medium.ttf', 'fonts/Inter-cyrillic.woff2',
+                'fonts/Inter-latin.woff2', 'fonts/LICENSE.txt')
 OUTPUT_DIR = 'www'
 DATA_FILE = 'data.js'
 DATA_VARIABLE = 'KRUZHOK_DATA'
@@ -413,10 +414,10 @@ def build():
     })
 
     save_layout_cache(LAYOUT_CACHE, cache)
-    if not os.path.isdir(OUTPUT_DIR):
-        os.makedirs(OUTPUT_DIR)
     for fname in SOURCE_FILES:
-        shutil.copyfile(os.path.join(SOURCE_DIR, fname), os.path.join(OUTPUT_DIR, fname))
+        target = os.path.join(OUTPUT_DIR, fname)
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        shutil.copyfile(os.path.join(SOURCE_DIR, fname), target)
     target = os.path.join(OUTPUT_DIR, DATA_FILE)
     with open(target + '.tmp', 'w', encoding='utf-8') as f:
         f.write('var {} = '.format(DATA_VARIABLE))
